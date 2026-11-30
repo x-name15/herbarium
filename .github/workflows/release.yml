@@ -121,6 +121,13 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Build desktop frontend
+        shell: pwsh
+        working-directory: desktop/frontend
+        run: |
+          npm install
+          npm run build
+
       - name: Install Wails CLI and Go Wails module
         shell: pwsh
         run: |
@@ -133,7 +140,11 @@ jobs:
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
-          wails build -tags desktop -nsis
+          if (Test-Path "C:\Program Files (x86)\NSIS") {
+            $env:PATH = "C:\Program Files (x86)\NSIS;$env:PATH"
+          }
+          wails build -s -tags desktop -nsis
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force -Path ../dist-desktop | Out-Null
           Get-ChildItem -Path build/bin -Filter "*-installer.exe" | ForEach-Object {
             Copy-Item $_.FullName "../dist-desktop/herbarium_${env:VERSION}_windows_amd64_installer.exe"
