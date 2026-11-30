@@ -1,0 +1,233 @@
+import { EUITheme, TWorkspaceRoute } from "../models";
+import { ITranslations } from "../i18n";
+
+type TSidebarProps = {
+  t: ITranslations;
+  route: TWorkspaceRoute;
+  vaultTitle: string;
+  version: string;
+  listenAddr: string;
+  counts: {
+    projects: number;
+    technologies: number;
+    concepts: number;
+    pendingProposals: number;
+  };
+  resolvedTheme: "light" | "dark";
+  onNavigate: (route: TWorkspaceRoute) => void;
+  onToggleTheme: (next: EUITheme) => void;
+  onCopyMcpUrl: () => void;
+  copiedMcp: boolean;
+};
+
+/**
+ * Persistent left archival navigation tree modeled directly on the Herbarium
+ * Botanical Knowledge Archive & Nocturnal Herbarium mockups.
+ *
+ * @param props - Navigation state, live specimen counts, and theme/MCP callbacks.
+ * @returns Sidebar element.
+ */
+export function Sidebar({
+  t,
+  route,
+  vaultTitle,
+  version,
+  listenAddr,
+  counts,
+  resolvedTheme,
+  onNavigate,
+  onToggleTheme,
+  onCopyMcpUrl,
+  copiedMcp,
+}: TSidebarProps) {
+  const port = listenAddr.includes(":") ? listenAddr.split(":").pop() : "4321";
+
+  const navItemClass = (active: boolean) =>
+    `w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-[13px] transition-colors cursor-pointer ${
+      active
+        ? "bg-primary-soft text-primary font-medium border-l-2 border-primary"
+        : "text-on-surface-variant hover:bg-surface-high hover:text-on-surface"
+    }`;
+
+  return (
+    <aside class="w-64 shrink-0 h-screen sticky top-0 bg-surface-low border-r border-hairline flex flex-col justify-between select-none">
+      <div class="p-4 flex flex-col gap-3 overflow-y-auto">
+        <div class="flex items-baseline justify-between">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-primary text-[20px]">eco</span>
+            <span class="font-serif text-xl font-medium text-on-surface tracking-tight">
+              Herbarium
+            </span>
+          </div>
+          <span class="font-mono text-[11px] text-secondary">v{version}</span>
+        </div>
+
+        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-surface-container border border-hairline text-xs font-mono text-on-surface-variant">
+          <span class="flex items-center gap-1.5 truncate">
+            <span class="material-symbols-outlined text-[14px] text-primary">folder_open</span>
+            <span class="truncate">{vaultTitle}</span>
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onNavigate("search")}
+          class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md bg-surface-lowest border border-hairline text-xs text-secondary hover:border-primary/50 transition-colors cursor-pointer"
+        >
+          <span class="flex items-center gap-1.5 truncate">
+            <span class="material-symbols-outlined text-[15px]">search</span>
+            <span class="truncate">{t.searchPlaceholder}</span>
+          </span>
+          <kbd class="font-mono text-[10px] px-1 py-0.5 rounded bg-surface-container text-secondary">
+            Ctrl+K
+          </kbd>
+        </button>
+
+        <div class="mt-2">
+          <div class="px-2 pb-1 text-[10px] font-mono uppercase tracking-wider text-secondary">
+            {t.workspaceAreas}
+          </div>
+          <nav class="flex flex-col gap-0.5">
+            <button
+              type="button"
+              class={navItemClass(route === "projects")}
+              onClick={() => onNavigate("projects")}
+            >
+              <span class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[16px]">folder_open</span>
+                <span>{t.projects}</span>
+              </span>
+              <span class="font-mono text-[11px] px-1.5 rounded bg-surface-container text-secondary">
+                {counts.projects}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              class={navItemClass(route === "technologies")}
+              onClick={() => onNavigate("technologies")}
+            >
+              <span class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[16px]">memory</span>
+                <span>{t.technologies}</span>
+              </span>
+              <span class="font-mono text-[11px] px-1.5 rounded bg-surface-container text-secondary">
+                {counts.technologies}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              class={navItemClass(route === "concepts")}
+              onClick={() => onNavigate("concepts")}
+            >
+              <span class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[16px]">lightbulb</span>
+                <span>{t.concepts}</span>
+              </span>
+              <span class="font-mono text-[11px] px-1.5 rounded bg-surface-container text-secondary">
+                {counts.concepts}
+              </span>
+            </button>
+
+            <div class="flex items-center justify-between px-2.5 py-1.5 text-[13px] text-secondary/60 cursor-not-allowed">
+              <span class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[16px]">draw</span>
+                <span>{t.requestedNotes}</span>
+              </span>
+              <span class="font-mono text-[10px] px-1.5 rounded bg-surface-container">v0.2</span>
+            </div>
+
+            <div class="flex items-center justify-between px-2.5 py-1.5 text-[13px] text-secondary/60 cursor-not-allowed">
+              <span class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[16px]">article</span>
+                <span>{t.notes}</span>
+              </span>
+              <span class="font-mono text-[10px] px-1.5 rounded bg-surface-container">v0.3</span>
+            </div>
+          </nav>
+        </div>
+
+        <div class="mt-2">
+          <div class="px-2 pb-1 text-[10px] font-mono uppercase tracking-wider text-secondary">
+            {t.curationSection}
+          </div>
+          <nav class="flex flex-col gap-0.5">
+            <button
+              type="button"
+              class={navItemClass(route === "proposals")}
+              onClick={() => onNavigate("proposals")}
+            >
+              <span class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[16px]">hub</span>
+                <span>{t.relationProposals}</span>
+              </span>
+              {counts.pendingProposals > 0 && (
+                <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-tertiary-soft text-tertiary border border-tertiary-border">
+                  {counts.pendingProposals}
+                </span>
+              )}
+            </button>
+
+            <div class="flex items-center justify-between px-2.5 py-1.5 text-[13px] text-secondary/60 cursor-not-allowed">
+              <span class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[16px]">account_tree</span>
+                <span>{t.relationshipMap}</span>
+              </span>
+              <span class="font-mono text-[10px] px-1.5 rounded bg-surface-container">v0.4</span>
+            </div>
+          </nav>
+        </div>
+      </div>
+
+      <div class="p-3 border-t border-hairline flex flex-col gap-2 bg-surface-low">
+        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-surface-container border border-hairline">
+          <span class="flex items-center gap-1.5 font-mono text-[11px] text-on-surface">
+            <span class="w-2 h-2 rounded-full bg-primary" />
+            <span>
+              {t.mcpActive} :{port}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={onCopyMcpUrl}
+            title={t.copyMcpUrl}
+            class="text-secondary hover:text-primary transition-colors cursor-pointer"
+          >
+            <span class="material-symbols-outlined text-[15px]">
+              {copiedMcp ? "check" : "content_copy"}
+            </span>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              onToggleTheme(resolvedTheme === "dark" ? EUITheme.Light : EUITheme.Dark)
+            }
+            class="flex items-center gap-1.5 px-2 py-1 rounded text-xs text-on-surface-variant hover:bg-surface-high transition-colors cursor-pointer"
+          >
+            <span class="material-symbols-outlined text-[15px]">
+              {resolvedTheme === "dark" ? "light_mode" : "dark_mode"}
+            </span>
+            <span>{resolvedTheme === "dark" ? t.lightMode : t.darkMode}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate("settings")}
+            class={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors cursor-pointer ${
+              route === "settings"
+                ? "bg-primary-soft text-primary font-medium"
+                : "text-on-surface-variant hover:bg-surface-high"
+            }`}
+          >
+            <span class="material-symbols-outlined text-[15px]">settings</span>
+            <span>{t.settings}</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+}

@@ -1,0 +1,347 @@
+/**
+ * Workspace page categories supported by Herbarium.
+ */
+export enum EPageType {
+  Project = "project",
+  Technology = "technology",
+  Concept = "concept",
+  Usage = "usage",
+  RequestedNote = "requested_note",
+  Note = "note",
+}
+
+/**
+ * Authorship origin of a Herbarium page.
+ */
+export enum EAuthor {
+  Agent = "agent",
+  User = "user",
+}
+
+/**
+ * Verification state of a Herbarium page.
+ */
+export enum EReviewStatus {
+  Unreviewed = "unreviewed",
+  Reviewed = "reviewed",
+}
+
+/**
+ * Derived trust label displayed in the specimen catalog.
+ */
+export enum ETrustLabel {
+  AgentSourced = "Agent, sourced",
+  AgentNoSource = "Agent, no source",
+  ReviewedByUser = "Reviewed by you",
+  ReviewedByAgent = "Reviewed by agent",
+}
+
+/**
+ * Classification of an evidence source.
+ */
+export enum ESourceKind {
+  Repo = "repo",
+  Docs = "docs",
+  Web = "web",
+  AgentKnowledge = "agent_knowledge",
+  User = "user",
+}
+
+/**
+ * Personal understanding level tracked in SQLite (state.db).
+ */
+export enum EUnderstandingLevel {
+  New = "new",
+  Seen = "seen",
+  Understood = "understood",
+  Mastered = "mastered",
+}
+
+/**
+ * Lifecycle status of an agent-proposed relation type.
+ */
+export enum EProposalStatus {
+  Pending = "pending",
+  Approved = "approved",
+  Rejected = "rejected",
+}
+
+/**
+ * Supported interface display languages.
+ */
+export enum EUILanguage {
+  English = "en",
+  Spanish = "es",
+}
+
+/**
+ * Supported interface color schemes.
+ */
+export enum EUITheme {
+  System = "system",
+  Light = "light",
+  Dark = "dark",
+}
+
+/**
+ * Verification workflow mode.
+ */
+export enum EVerificationMode {
+  Manual = "manual",
+  Agent = "agent",
+}
+
+/**
+ * Canonical identifier for a directed relation type.
+ */
+export type TRelationType = string;
+
+/**
+ * Active navigation route within the desktop workspace.
+ */
+export type TWorkspaceRoute =
+  | "onboarding"
+  | "projects"
+  | "technologies"
+  | "concepts"
+  | "search"
+  | "proposals"
+  | "settings";
+
+/**
+ * Structured error returned by the Herbarium HTTP JSON API.
+ */
+export type TApiError = {
+  code: string;
+  message: string;
+};
+
+/**
+ * Provenance reference attached to a page or decision.
+ */
+export interface ISource {
+  kind: ESourceKind;
+  ref?: string;
+}
+
+/**
+ * Directed typed relation between two pages with an explicit rationale.
+ */
+export interface IRelation {
+  type: TRelationType;
+  target: string;
+  reason: string;
+}
+
+/**
+ * Incoming directed relation displayed automatically on the target page.
+ */
+export interface IInverseRelation {
+  type: TRelationType;
+  inverse_label: string;
+  source_slug: string;
+  source_title: string;
+  reason: string;
+}
+
+/**
+ * Git repository identity attached to a project page.
+ */
+export interface IRepositoryRef {
+  remote?: string;
+  subpath?: string;
+  local_id?: string;
+}
+
+/**
+ * Technical decision stored on a project usage page.
+ */
+export interface IDecision {
+  chosen: string;
+  why: string;
+  alternatives?: string[];
+  ticket?: string;
+  date: string;
+  sources: ISource[];
+}
+
+/**
+ * Full Herbarium Markdown page with YAML frontmatter fields.
+ */
+export interface IPage {
+  type: EPageType;
+  slug: string;
+  title: string;
+  aliases?: string[];
+  author: EAuthor;
+  review: EReviewStatus;
+  reviewed_by?: string;
+  sources: ISource[];
+  relations?: IRelation[];
+  created: string;
+  updated: string;
+  repository?: IRepositoryRef;
+  project?: string;
+  target?: string;
+  decisions?: IDecision[];
+  body: string;
+}
+
+/**
+ * Lightweight indexed page listing item enriched with understanding level.
+ */
+export interface IPageSummary {
+  slug: string;
+  type: EPageType;
+  title: string;
+  aliases?: string[];
+  author: EAuthor;
+  review: EReviewStatus;
+  reviewed_by?: string;
+  trust_label: ETrustLabel;
+  project?: string;
+  target?: string;
+  updated: string;
+  understanding_level?: EUnderstandingLevel;
+}
+
+/**
+ * Complete detail response for one page including usages and inverse relations.
+ */
+export interface IPageDetail {
+  page: IPage;
+  trust_label: ETrustLabel;
+  understanding_level?: EUnderstandingLevel;
+  usages?: IPage[];
+  inverse_relations?: IInverseRelation[];
+}
+
+/**
+ * Full-text search hit returned by /api/v1/search.
+ */
+export interface ISearchResult {
+  slug: string;
+  type: EPageType;
+  title: string;
+  aliases?: string[];
+  trust_label: ETrustLabel;
+  project?: string;
+  snippet?: string;
+  precedent?: boolean;
+  precedent_note?: string;
+}
+
+/**
+ * Approved relation type entry from vocabulary/relations.yaml.
+ */
+export interface IRelationTypeDef {
+  name: TRelationType;
+  meaning: string;
+  inverse_label: string;
+}
+
+/**
+ * Agent-proposed relation type awaiting user approval or rejection.
+ */
+export interface IRelationProposal {
+  id: string;
+  name: TRelationType;
+  meaning: string;
+  inverse_label: string;
+  example: string;
+  source_slug?: string;
+  target_slug?: string;
+  reason?: string;
+  status: EProposalStatus;
+  created_at: string;
+  resolved_at?: string;
+}
+
+/**
+ * Configured agent profile.
+ */
+export interface IAgentProfile {
+  name: string;
+  provider?: string;
+}
+
+/**
+ * Fine-grained MCP agent mutation toggles.
+ */
+export interface IMCPToolsPolicy {
+  create_page: boolean;
+  update_page: boolean;
+  link_pages: boolean;
+  record_decision: boolean;
+}
+
+/**
+ * Native desktop window and tray settings.
+ */
+export interface IDesktopConfig {
+  minimize_to_tray: boolean;
+  start_on_login: boolean;
+}
+
+/**
+ * Optional local diagram rendering configuration.
+ */
+export interface IDiagramsConfig {
+  mermaid_enabled: boolean;
+  plantuml_renderer_url?: string;
+}
+
+/**
+ * Persistent user settings stored in .herbarium/config.yaml.
+ */
+export interface IUserSettings {
+  vault_title: string;
+  ui_language: EUILanguage;
+  theme: EUITheme;
+  verification_mode: EVerificationMode;
+  verifier_agent?: string;
+  project_levels_enabled: boolean;
+  default_search_limit: number;
+  agents: IAgentProfile[];
+  tools_policy: IMCPToolsPolicy;
+  desktop: IDesktopConfig;
+  diagrams: IDiagramsConfig;
+}
+
+/**
+ * Payload returned by GET /api/v1/health.
+ */
+export interface IHealthResponse {
+  status: string;
+  version: string;
+  garden_dir: string;
+  listen_addr: string;
+  vault_title: string;
+  ui_language: EUILanguage;
+  theme: EUITheme;
+  verification_mode: EVerificationMode;
+  project_levels_enabled: boolean;
+}
+
+/**
+ * Input payload for POST /api/v1/projects/register.
+ */
+export interface IRegisterProjectInput {
+  slug: string;
+  title: string;
+  remote?: string;
+  subpath?: string;
+  summary?: string;
+}
+
+/**
+ * Live status returned by the Wails desktop shell when running natively.
+ */
+export interface IDesktopStatus {
+  has_garden: boolean;
+  garden_dir: string;
+  api_base_url: string;
+  mcp_endpoint: string;
+  minimize_to_tray: boolean;
+  start_on_login: boolean;
+}

@@ -1,0 +1,387 @@
+import {
+  EPageType,
+  EReviewStatus,
+  ESourceKind,
+  EUnderstandingLevel,
+  IPageDetail,
+} from "../models";
+import { ITranslations } from "../i18n";
+import { TrustBadge } from "../components/Badges";
+import { MarkdownView, renderInlineCode } from "../components/MarkdownView";
+
+type TPageDetailViewProps = {
+  t: ITranslations;
+  detail: IPageDetail;
+  projectLevelsEnabled: boolean;
+  onBack: () => void;
+  onNavigateSlug: (slug: string) => void;
+  onMarkReviewed: (slug: string) => Promise<void>;
+  onChangeLevel: (slug: string, level: EUnderstandingLevel) => Promise<void>;
+};
+
+const STAGES: EUnderstandingLevel[] = [
+  EUnderstandingLevel.New,
+  EUnderstandingLevel.Seen,
+  EUnderstandingLevel.Understood,
+  EUnderstandingLevel.Mastered,
+];
+
+function toExternalHref(raw?: string): string | null {
+  if (!raw) {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  if (/^[a-z0-9.-]+\.[a-z]{2,}\//i.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+  return null;
+}
+
+/**
+ * Full specimen detail sheet with proportional epistemic & cognitive axes,
+ * clickable repository/source links, and localized labels.
+ *
+ * @param props - Page detail data and interactive review/level callbacks.
+ * @returns Specimen detail view element.
+ */
+export function PageDetailView({
+  t,
+  detail,
+  projectLevelsEnabled,
+  onBack,
+  onNavigateSlug,
+  onMarkReviewed,
+  onChangeLevel,
+}: TPageDetailViewProps) {
+  const { page } = detail;
+  const showLevelAxis =
+    page.type === EPageType.Technology ||
+    page.type === EPageType.Concept ||
+    (page.type === EPageType.Project && projectLevelsEnabled);
+
+  const repoHref = toExternalHref(page.repository?.remote);
+
+  return (
+    <div class="max-w-5xl mx-auto px-6 py-7 flex flex-col gap-5">
+      <div class="flex items-center justify-between">
+        <button
+          type="button"
+          onClick={onBack}
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary cursor-pointer"
+        >
+          <span class="material-symbols-outlined text-[15px]">arrow_back</span>
+          <span>{t.backToCatalog}</span>
+        </button>
+
+        <span class="font-mono text-xs text-secondary">
+          {t.pageTypeName(page.type)} / {page.slug}.md
+        </span>
+      </div>
+
+      {/* Specimen Header */}
+      <header class="bg-surface-low border border-hairline rounded-xl p-6 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 font-mono text-[11px]">
+            <span class="px-2 py-0.5 rounded bg-primary-soft text-primary uppercase font-medium">
+              {t.pageTypeName(page.type)}
+            </span>
+            <span class="text-secondary">slug: {page.slug}</span>
+          </div>
+          <span class="font-mono text-[11px] text-secondary">
+            {t.updatedLabel}: {page.updated}
+          </span>
+        </div>
+
+        <h1 class="font-serif text-4xl font-normal text-on-surface m-0">{page.title}</h1>
+
+        {page.aliases && page.aliases.length > 0 && (
+          <div class="flex flex-wrap items-center gap-1.5 font-mono text-xs text-secondary">
+            <span>{t.aliasesLabel}:</span>
+            {page.aliases.map((al) => (
+              <span
+                key={al}
+                class="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant"
+              >
+                {al}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {page.repository && (
+          <div class="mt-1 px-3.5 py-2.5 rounded-lg bg-surface-lowest border border-hairline font-mono text-xs flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="material-symbols-outlined text-[16px] text-primary shrink-0">code</span>
+              {repoHref ? (
+                <a
+                  href={repoHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  class="text-on-surface hover:text-primary underline inline-flex items-center gap-1.5 truncate"
+                >
+                  <span class="truncate">{page.repository.remote}</span>
+                  <span class="material-symbols-outlined text-[14px] shrink-0">open_in_new</span>
+                </a>
+              ) : (
+                <span class="text-on-surface-variant truncate">
+                  {page.repository.remote || page.repository.local_id}
+                </span>
+              )}
+              {page.repository.subpath && (
+                <span class="text-secondary">subpath: {page.repository.subpath}</span>
+              )}
+            </div>
+            {repoHref && (
+              <a
+                href={repoHref}
+                target="_blank"
+                rel="noreferrer"
+                class="text-[11px] text-primary hover:underline no-underline shrink-0"
+              >
+                {t.openRepository}
+              </a>
+            )}
+          </div>
+        )}
+      </header>
+
+      {/* Proportional Epistemic & Cognitive Axes (aligned top-to-bottom, single horizontal row inside) */}
+      <div class={`grid grid-cols-1 gap-4 items-stretch ${showLevelAxis ? "lg:grid-cols-2" : ""}`}>
+        <section class="bg-surface-low border border-hairline rounded-xl p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-[11px] uppercase tracking-wider text-secondary">
+              {t.trustAxisTitle}
+            </span>
+            <span class="font-mono text-[11px] text-secondary shrink-0">
+              {t.sourcesCount(page.sources.length)}
+            </span>
+          </div>
+          <div class="flex items-center justify-between gap-2 bg-surface-lowest border border-hairline rounded-lg px-3 py-2">
+            <TrustBadge t={t} label={detail.trust_label} sourcesCount={page.sources.length} />
+            {page.review !== EReviewStatus.Reviewed && (
+              <button
+                type="button"
+                onClick={() => void onMarkReviewed(page.slug)}
+                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary text-on-primary text-xs font-medium hover:opacity-90 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <span class="material-symbols-outlined text-[14px]">check_circle</span>
+                <span>{t.markReviewed}</span>
+              </button>
+            )}
+          </div>
+          <p class="text-[11px] text-secondary m-0 leading-snug">
+            {page.review === EReviewStatus.Reviewed ? t.trustReviewedHint : t.trustUnreviewedHint}
+          </p>
+        </section>
+
+        {showLevelAxis && (
+          <section class="bg-surface-low border border-hairline rounded-xl p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-[11px] uppercase tracking-wider text-secondary">
+                {t.understandingAxisTitle}
+              </span>
+              <span class="font-mono text-[11px] text-primary shrink-0">
+                {t.levelText(detail.understanding_level ?? EUnderstandingLevel.New)}
+              </span>
+            </div>
+            <div class="grid grid-cols-4 gap-1 bg-surface-lowest border border-hairline rounded-lg p-1.5">
+              {STAGES.map((stage) => {
+                const active = (detail.understanding_level ?? EUnderstandingLevel.New) === stage;
+                return (
+                  <button
+                    key={stage}
+                    type="button"
+                    onClick={() => void onChangeLevel(page.slug, stage)}
+                    class={`py-1 rounded text-xs font-mono transition-colors cursor-pointer ${
+                      active
+                        ? "bg-primary text-on-primary font-medium"
+                        : "text-on-surface-variant hover:bg-surface-container"
+                    }`}
+                  >
+                    {t.levelText(stage)}
+                  </button>
+                );
+              })}
+            </div>
+            <p class="text-[11px] text-secondary m-0 leading-snug">{t.understandingDisclaimer}</p>
+          </section>
+        )}
+      </div>
+
+      {/* Main Content + Inspector Sidebar */}
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div class="lg:col-span-8 flex flex-col gap-5">
+          <article class="bg-surface-low border border-hairline rounded-xl p-6">
+            <MarkdownView content={page.body} />
+          </article>
+
+          {detail.usages && detail.usages.length > 0 && (
+            <section class="bg-surface-low border border-hairline rounded-xl p-6 flex flex-col gap-4">
+              <h2 class="font-serif text-2xl text-on-surface m-0">
+                {page.type === EPageType.Project ? t.usagesTitle : t.usedInProjectsTitle}
+              </h2>
+
+              {detail.usages.map((usage) => (
+                <div
+                  key={usage.slug}
+                  class="bg-surface-lowest border border-hairline rounded-lg p-4 flex flex-col gap-3"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onNavigateSlug(
+                          page.type === EPageType.Project
+                            ? usage.target ?? usage.slug
+                            : usage.project ?? usage.slug
+                        )
+                      }
+                      class="font-serif text-xl text-primary hover:underline cursor-pointer bg-transparent border-0 p-0 text-left"
+                    >
+                      {usage.title}
+                    </button>
+                    <span class="font-mono text-[11px] text-secondary">{usage.slug}</span>
+                  </div>
+
+                  {usage.body && (
+                    <p class="text-sm text-on-surface-variant m-0 leading-relaxed">
+                      {renderInlineCode(usage.body)}
+                    </p>
+                  )}
+
+                  {usage.decisions && usage.decisions.length > 0 && (
+                    <div class="flex flex-col gap-2.5 pt-2 border-t border-hairline">
+                      {usage.decisions.map((dec, idx) => (
+                        <div
+                          key={idx}
+                          class="border-l-2 border-primary pl-3.5 py-1 flex flex-col gap-1"
+                        >
+                          <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-sm font-medium text-on-surface">{dec.chosen}</span>
+                            <span class="font-mono text-[11px] text-tertiary">
+                              {dec.ticket ? `${dec.ticket} · ` : ""}
+                              {dec.date}
+                            </span>
+                          </div>
+                          <p class="text-xs text-on-surface-variant m-0">
+                            <strong>{t.whyLabel}:</strong> {dec.why}
+                          </p>
+                          {dec.alternatives && dec.alternatives.length > 0 && (
+                            <p class="text-xs text-secondary m-0">
+                              <strong>{t.alternativesLabel}:</strong> {dec.alternatives.join(" · ")}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </section>
+          )}
+        </div>
+
+        <aside class="lg:col-span-4 flex flex-col gap-4">
+          {/* Relations Card */}
+          <section class="bg-surface-low border border-hairline rounded-xl p-5">
+            <h3 class="font-serif text-lg text-on-surface mt-0 mb-3">{t.relationsTitle}</h3>
+            {(!page.relations || page.relations.length === 0) &&
+            (!detail.inverse_relations || detail.inverse_relations.length === 0) ? (
+              <p class="text-xs text-secondary m-0">{t.noRelations}</p>
+            ) : (
+              <div class="flex flex-col gap-2.5">
+                {page.relations?.map((rel, idx) => (
+                  <div
+                    key={`out-${idx}`}
+                    class="bg-surface-lowest border border-hairline rounded-lg p-3 text-xs"
+                  >
+                    <div class="font-mono text-[10px] uppercase text-primary mb-1">
+                      {rel.type} · {t.outgoingLabel}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateSlug(rel.target)}
+                      class="font-mono text-xs text-on-surface hover:text-primary underline cursor-pointer bg-transparent border-0 p-0"
+                    >
+                      {rel.target}
+                    </button>
+                    <p class="text-on-surface-variant mt-1 mb-0">{rel.reason}</p>
+                  </div>
+                ))}
+                {detail.inverse_relations?.map((inv, idx) => (
+                  <div
+                    key={`in-${idx}`}
+                    class="bg-surface-lowest border border-hairline rounded-lg p-3 text-xs"
+                  >
+                    <div class="font-mono text-[10px] uppercase text-tertiary mb-1">
+                      {inv.inverse_label} · {t.inverseLabel}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateSlug(inv.source_slug)}
+                      class="font-mono text-xs text-on-surface hover:text-primary underline cursor-pointer bg-transparent border-0 p-0"
+                    >
+                      {inv.source_title}
+                    </button>
+                    <p class="text-on-surface-variant mt-1 mb-0">{inv.reason}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Sources Card */}
+          <section class="bg-surface-low border border-hairline rounded-xl p-5">
+            <h3 class="font-serif text-lg text-on-surface mt-0 mb-3">{t.sourcesTitle}</h3>
+            <div class="flex flex-col gap-2">
+              {page.sources.map((src, idx) => {
+                const href =
+                  src.kind === ESourceKind.Docs || src.kind === ESourceKind.Web
+                    ? toExternalHref(src.ref)
+                    : null;
+                return (
+                  <div
+                    key={idx}
+                    class="bg-surface-lowest border border-hairline rounded-lg px-3 py-2 text-xs font-mono break-all flex items-start justify-between gap-2"
+                  >
+                    <div class="min-w-0">
+                      <span class="uppercase text-[10px] text-primary mr-2">{src.kind}</span>
+                      {href ? (
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noreferrer"
+                          class="text-on-surface hover:text-primary underline"
+                        >
+                          {src.ref}
+                        </a>
+                      ) : src.ref ? (
+                        <span class="text-on-surface-variant">{src.ref}</span>
+                      ) : (
+                        <span class="text-secondary">{t.noExternalRef}</span>
+                      )}
+                    </div>
+                    {href && (
+                      <a
+                        href={href}
+                        target="_blank"
+                        rel="noreferrer"
+                        class="text-secondary hover:text-primary shrink-0 mt-0.5"
+                        title={src.ref}
+                      >
+                        <span class="material-symbols-outlined text-[14px]">open_in_new</span>
+                      </a>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}

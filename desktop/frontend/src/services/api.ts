@@ -1,0 +1,337 @@
+import {
+  EPageType,
+  EUnderstandingLevel,
+  IDesktopStatus,
+  IHealthResponse,
+  IPageDetail,
+  IPageSummary,
+  IRegisterProjectInput,
+  IRelationProposal,
+  IRelationTypeDef,
+  ISearchResult,
+  IUserSettings,
+  TApiError,
+} from "../models";
+
+interface IWailsAppBindings {
+  GetStatus?: () => Promise<IDesktopStatus>;
+  SelectGardenDirectory?: () => Promise<string>;
+  OpenGarden?: (gardenDir: string) => Promise<void>;
+  OpenGardenInFileManager?: () => Promise<void>;
+}
+
+declare global {
+  interface Window {
+    go?: {
+      main?: {
+        App?: IWailsAppBindings;
+      };
+    };
+  }
+}
+
+let apiBaseUrl = "";
+
+/**
+ * Configures the base HTTP URL used for Herbarium API requests (set dynamically in Wails mode).
+ *
+ * @param baseUrl - Base server URL (e.g. `http://127.0.0.1:4321`) or empty string for same-origin proxy.
+ */
+export function setApiBaseUrl(baseUrl: string): void {
+  apiBaseUrl = baseUrl.replace(/\/$/, "");
+}
+
+/**
+ * Returns whether the app is currently running inside the native Wails desktop runtime.
+ *
+ * @returns True when Wails Go bindings are present on `window.go.main.App`.
+ */
+export function isWailsDesktop(): boolean {
+  return Boolean(window.go?.main?.App?.GetStatus);
+}
+
+/**
+ * Queries native desktop launcher status when running under Wails.
+ *
+ * @returns {@link IDesktopStatus} or null when running in a standard browser dev server.
+ */
+export async function fetchDesktopStatus(): Promise<IDesktopStatus | null> {
+  const fn = window.go?.main?.App?.GetStatus;
+  if (!fn) {
+    return null;
+  }
+  const status = await fn();
+  if (status.api_base_url) {
+    setApiBaseUrl(status.api_base_url);
+  }
+  return status;
+}
+
+/**
+ * Opens the native OS folder picker dialog via Wails.
+ *
+ * @returns Selected directory path or empty string if cancelled or unavailable.
+ */
+export async function selectGardenDirectory(): Promise<string> {
+  const fn = window.go?.main?.App?.SelectGardenDirectory;
+  if (!fn) {
+    return "";
+  }
+  return fn();
+}
+
+/**
+ * Initializes or opens a garden directory via the Wails desktop launcher.
+ *
+ * @param gardenDir - Absolute path to the garden folder.
+ */
+export async function openDesktopGarden(gardenDir: string): Promise<void> {
+  const fn = window.go?.main?.App?.OpenGarden;
+  if (!fn) {
+    return;
+  }
+  await fn(gardenDir);
+}
+
+/**
+ * Opens the active garden folder in the OS file explorer (Wails only).
+ */
+export async function openGardenInFileManager(): Promise<void> {
+  const fn = window.go?.main?.App?.OpenGardenInFileManager;
+  if (fn) {
+    await fn();
+  }
+}
+
+/**
+ * Error thrown when the Herbarium HTTP API responds with a non-2xx status.
+ */
+export class HerbariumApiError extends Error {
+  public readonly status: number;
+  public readonly code: string;
+
+  /**
+   * Constructs a typed API error.
+   *
+   * @param status - HTTP status code.
+   * @param apiErr - Structured backend error payload.
+   */
+  constructor(status: number, apiErr: TApiError) {
+    super(apiErr.message);
+    this.name = "HerbariumApiError";
+    this.status = status;
+    this.code = apiErr.code;
+  }
+}
+
+async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${apiBaseUrl}${path}`, {
+    headers: {
+      "Content-Type": "application/json",
+      ...(init?.headers ?? {}),
+    },
+    ...init,
+  });
+
+  if (!response.ok) {
+    let apiErr: TApiError = {
+      code: "http_error",
+      message: `Request failed with status ${response.status}`,
+    };
+    try {
+      const body = (await response.json()) as { error?: TApiError };
+      if (body.error) {
+        apiErr = body.error;
+      }
+    } catch {
+      // Fallback error retained when response is not JSON.
+    }
+    throw new HerbariumApiError(response.status, apiErr);
+  }
+
+  return (await response.json()) as T;
+}
+
+/**
+ * Fetches server health, active garden path, and runtime metadata.
+ *
+ * @returns {@link IHealthResponse} payload.
+ */
+export function fetchHealth(): Promise<IHealthResponse> {
+  return requestJson<IHealthResponse>("/api/v1/health");
+}
+
+/**
+ * Fetches persistent user settings from .herbarium/config.yaml.
+ *
+ * @returns {@link IUserSettings}.
+ */
+export function fetchSettings(): Promise<IUserSettings> {
+  return requestJson<IUserSettings>("/api/v1/settings");
+}
+
+/**
+ * Validates and persists updated user settings.
+ *
+ * @param settings - Full {@link IUserSettings} payload.
+ * @returns Saved {@link IUserSettings}.
+ */
+export function updateSettings(settings: IUserSettings): Promise<IUserSettings> {
+  return requestJson<IUserSettings>("/api/v1/settings", {
+    method: "PUT",
+    body: JSON.stringify(settings),
+  });
+}
+
+/**
+ * Lists indexed pages optionally filtered by {@link EPageType}.
+ *
+ * @param type - Optional workspace type filter.
+ * @returns Array of {@link IPageSummary}.
+ */
+export async function fetchPages(type?: EPageType): Promise<IPageSummary[]> {
+  const query = type ? `?type=${encodeURIComponent(type)}` : "";
+  const data = await requestJson<{ pages: IPageSummary[] }>(`/api/v1/pages${query}`);
+  return data.pages ?? [];
+}
+
+/**
+ * Reads full detail for one page by canonical slug.
+ *
+ * @param slug - Canonical page slug.
+ * @returns Complete {@link IPageDetail}.
+ */
+export function fetchPageDetail(slug: string): Promise<IPageDetail> {
+  return requestJson<IPageDetail>(`/api/v1/pages/${encodeURIComponent(slug)}`);
+}
+
+/**
+ * Queries the SQLite FTS5 index with optional type filter and active project precedent labeling.
+ *
+ * @param query          - Full-text or alias search query.
+ * @param type           - Optional {@link EPageType} filter.
+ * @param currentProject - Optional active project slug to mark other-project hits as precedent.
+ * @returns Array of {@link ISearchResult}.
+ */
+export async function searchPages(
+  query: string,
+  type?: EPageType,
+  currentProject?: string
+): Promise<ISearchResult[]> {
+  const params = new URLSearchParams({ q: query });
+  if (type) {
+    params.set("type", type);
+  }
+  if (currentProject) {
+    params.set("current_project", currentProject);
+  }
+  const data = await requestJson<{ results: ISearchResult[] }>(`/api/v1/search?${params.toString()}`);
+  return data.results ?? [];
+}
+
+/**
+ * Marks a page as reviewed by the user.
+ *
+ * @param slug - Canonical page slug.
+ */
+export async function markPageReviewed(slug: string): Promise<void> {
+  await requestJson(`/api/v1/pages/${encodeURIComponent(slug)}/review`, {
+    method: "POST",
+    body: JSON.stringify({ reviewed_by: "user" }),
+  });
+}
+
+/**
+ * Updates the user's understanding level for a page in state.db.
+ *
+ * @param slug  - Canonical page slug.
+ * @param level - Target {@link EUnderstandingLevel}.
+ */
+export async function updateUnderstandingLevel(
+  slug: string,
+  level: EUnderstandingLevel
+): Promise<void> {
+  await requestJson(`/api/v1/state/${encodeURIComponent(slug)}/level`, {
+    method: "PUT",
+    body: JSON.stringify({ level }),
+  });
+}
+
+/**
+ * Fetches approved directed relation types from vocabulary/relations.yaml.
+ *
+ * @returns Array of {@link IRelationTypeDef}.
+ */
+export async function fetchVocabulary(): Promise<IRelationTypeDef[]> {
+  const data = await requestJson<{ types: IRelationTypeDef[] }>("/api/v1/vocabulary");
+  return data.types ?? [];
+}
+
+/**
+ * Lists all agent-proposed relation types.
+ *
+ * @returns Array of {@link IRelationProposal}.
+ */
+export async function fetchProposals(): Promise<IRelationProposal[]> {
+  const data = await requestJson<{ proposals: IRelationProposal[] }>("/api/v1/vocabulary/proposals");
+  return data.proposals ?? [];
+}
+
+/**
+ * Approves a pending relation type proposal.
+ *
+ * @param id - Proposal identifier.
+ * @returns Updated {@link IRelationProposal}.
+ */
+export function approveProposal(id: string): Promise<IRelationProposal> {
+  return requestJson<IRelationProposal>(
+    `/api/v1/vocabulary/proposals/${encodeURIComponent(id)}/approve`,
+    { method: "POST" }
+  );
+}
+
+/**
+ * Rejects a pending relation type proposal.
+ *
+ * @param id - Proposal identifier.
+ * @returns Updated {@link IRelationProposal}.
+ */
+export function rejectProposal(id: string): Promise<IRelationProposal> {
+  return requestJson<IRelationProposal>(
+    `/api/v1/vocabulary/proposals/${encodeURIComponent(id)}/reject`,
+    { method: "POST" }
+  );
+}
+
+/**
+ * Registers a project repository explicitly in the garden registry.
+ *
+ * @param input - {@link IRegisterProjectInput}.
+ */
+export async function registerProject(input: IRegisterProjectInput): Promise<void> {
+  await requestJson("/api/v1/projects/register", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+/**
+ * Triggers a full rebuild of index.db from garden Markdown files.
+ *
+ * @returns Number of indexed pages.
+ */
+export async function rebuildIndex(): Promise<number> {
+  const data = await requestJson<{ indexed_pages: number }>("/api/v1/index/rebuild", {
+    method: "POST",
+  });
+  return data.indexed_pages;
+}
+
+/**
+ * Returns the full download URL for the portable JSON learning state export.
+ *
+ * @returns Export endpoint URL.
+ */
+export function getStateExportUrl(): string {
+  return `${apiBaseUrl}/api/v1/state/export`;
+}

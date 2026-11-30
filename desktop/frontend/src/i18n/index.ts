@@ -1,0 +1,359 @@
+import { EPageType, ETrustLabel, EUILanguage, EUnderstandingLevel } from "../models";
+
+/**
+ * Dictionary of localized UI strings for English and Spanish.
+ */
+export interface ITranslations {
+  workspaceAreas: string;
+  curationSection: string;
+  projects: string;
+  technologies: string;
+  concepts: string;
+  requestedNotes: string;
+  notes: string;
+  relationProposals: string;
+  relationshipMap: string;
+  searchPlaceholder: string;
+  settings: string;
+  mcpActive: string;
+  lightMode: string;
+  darkMode: string;
+  systemMode: string;
+  registerProject: string;
+  backToCatalog: string;
+  trustAxisTitle: string;
+  understandingAxisTitle: string;
+  understandingDisclaimer: string;
+  markReviewed: string;
+  trustReviewedHint: string;
+  trustUnreviewedHint: string;
+  sourcesTitle: string;
+  relationsTitle: string;
+  usagesTitle: string;
+  usedInProjectsTitle: string;
+  precedentBadge: string;
+  precedentInfo: string;
+  pendingProposals: string;
+  approvedVocabulary: string;
+  approve: string;
+  reject: string;
+  exportJson: string;
+  rebuildIndex: string;
+  saveChanges: string;
+  saved: string;
+  copyMcpUrl: string;
+  copied: string;
+  onboardingWelcome: string;
+  onboardingSubtitle: string;
+  createNewGarden: string;
+  openExistingGarden: string;
+  selectFolder: string;
+  initializeGarden: string;
+  allFilter: string;
+  filterBySlug: string;
+  noSpecimens: string;
+  emptyProposals: string;
+  updatedLabel: string;
+  authorLabel: string;
+  aliasesLabel: string;
+  sourcesCount: (n: number) => string;
+  noRelations: string;
+  outgoingLabel: string;
+  inverseLabel: string;
+  whyLabel: string;
+  alternativesLabel: string;
+  noExternalRef: string;
+  openRepository: string;
+  taxonomicFolio: string;
+  trustFilterLabel: string;
+  levelFilterLabel: string;
+  cognitiveDistribution: string;
+  contextProjectLabel: string;
+  noneOption: string;
+  noSearchResults: (q: string) => string;
+  pendingCount: (n: number) => string;
+  canonicalTypesCount: (n: number) => string;
+  inverseFieldLabel: string;
+  exampleLabel: string;
+  waitingEdgeLabel: string;
+  cancelLabel: string;
+  settingsSecAppearance: string;
+  settingsLanguageLabel: string;
+  settingsThemeLabel: string;
+  settingsVaultTitleLabel: string;
+  settingsSecDesktopMcp: string;
+  settingsMcpEndpointLabel: string;
+  settingsMinimizeTrayTitle: string;
+  settingsMinimizeTrayDesc: string;
+  settingsSecGardenData: string;
+  settingsOpenFolder: string;
+  settingsIndexedPages: (n: number) => string;
+  settingsSecAgentsVerif: string;
+  settingsManualTitle: string;
+  settingsManualDesc: string;
+  settingsAgentVerifTitle: string;
+  settingsAgentVerifDesc: string;
+  settingsVerifierAgentLabel: string;
+  settingsAllowMcpTool: (tool: string) => string;
+  settingsSecLearning: string;
+  settingsProjectLevelsTitle: string;
+  settingsProjectLevelsDesc: string;
+  settingsSecDiagrams: string;
+  settingsMermaidLabel: string;
+  settingsPlantUmlLabel: string;
+  pageTypeName: (t: EPageType) => string;
+  trustLabelText: (l: ETrustLabel) => string;
+  levelText: (l: EUnderstandingLevel) => string;
+}
+
+const EN: ITranslations = {
+  workspaceAreas: "Workspace",
+  curationSection: "Curation",
+  projects: "Projects",
+  technologies: "Technologies",
+  concepts: "Concepts",
+  requestedNotes: "Requested notes",
+  notes: "Notes",
+  relationProposals: "Relation Proposals",
+  relationshipMap: "Relationship Map",
+  searchPlaceholder: "Search",
+  settings: "Settings",
+  mcpActive: "MCP active",
+  lightMode: "Light",
+  darkMode: "Dark",
+  systemMode: "System",
+  registerProject: "Register Project",
+  backToCatalog: "Back to catalog",
+  trustAxisTitle: "Epistemic Axis · Source Trust",
+  understandingAxisTitle: "Cognitive Axis · Understanding",
+  understandingDisclaimer: "Personal understanding never overrides the empirical validity of sources.",
+  markReviewed: "Mark reviewed",
+  trustReviewedHint: "Sources manually verified; trust is stored separately from understanding.",
+  trustUnreviewedHint: "Written by agent; inspect the sources below to mark as verified.",
+  sourcesTitle: "Sources",
+  relationsTitle: "Relations",
+  usagesTitle: "Usage Links & Decisions",
+  usedInProjectsTitle: "Used in Projects",
+  precedentBadge: "PRECEDENT · Other project",
+  precedentInfo: "Archival note: this specimen belongs to another project and is shown as architectural precedent only, never as fact about the active project.",
+  pendingProposals: "Pending Agent Proposals",
+  approvedVocabulary: "Approved Vocabulary · Canonical Types",
+  approve: "Approve & Add",
+  reject: "Reject",
+  exportJson: "Export JSON",
+  rebuildIndex: "Rebuild FTS5 Index",
+  saveChanges: "Save Changes",
+  saved: "Saved",
+  copyMcpUrl: "Copy MCP URL",
+  copied: "Copied",
+  onboardingWelcome: "Welcome to Herbarium",
+  onboardingSubtitle: "Your local-first botanical field notebook for technical knowledge written alongside your coding agents.",
+  createNewGarden: "Create new garden",
+  openExistingGarden: "Open existing garden",
+  selectFolder: "Select garden folder",
+  initializeGarden: "Initialize garden",
+  allFilter: "All",
+  filterBySlug: "Filter by name or alias...",
+  noSpecimens: "No entries recorded in this section yet. Connect your agent to /mcp or register a project.",
+  emptyProposals: "No pending relation type proposals.",
+  updatedLabel: "updated",
+  authorLabel: "author",
+  aliasesLabel: "Aliases",
+  sourcesCount: (n) => (n === 1 ? "1 source" : `${n} sources`),
+  noRelations: "No directed relations recorded.",
+  outgoingLabel: "outgoing",
+  inverseLabel: "inverse",
+  whyLabel: "Why",
+  alternativesLabel: "Alternatives",
+  noExternalRef: "no external reference",
+  openRepository: "Open repository",
+  taxonomicFolio: "Catalog",
+  trustFilterLabel: "Trust",
+  levelFilterLabel: "Level",
+  cognitiveDistribution: "Understanding Distribution",
+  contextProjectLabel: "Context project",
+  noneOption: "None",
+  noSearchResults: (q) => `No matching entries found for "${q}".`,
+  pendingCount: (n) => `${n} pending`,
+  canonicalTypesCount: (n) => `${n} canonical types`,
+  inverseFieldLabel: "inverse",
+  exampleLabel: "Example",
+  waitingEdgeLabel: "Waiting link",
+  cancelLabel: "Cancel",
+  settingsSecAppearance: "1. Appearance & Language",
+  settingsLanguageLabel: "Language",
+  settingsThemeLabel: "Theme",
+  settingsVaultTitleLabel: "Vault Display Title",
+  settingsSecDesktopMcp: "2. Desktop App & MCP Server",
+  settingsMcpEndpointLabel: "MCP Endpoint",
+  settingsMinimizeTrayTitle: "Minimize to System Tray on close",
+  settingsMinimizeTrayDesc: "Keep the local MCP server alive when closing the window.",
+  settingsSecGardenData: "3. Garden & Data",
+  settingsOpenFolder: "Open Folder",
+  settingsIndexedPages: (n) => `Indexed ${n} pages.`,
+  settingsSecAgentsVerif: "4. Agents & Verification",
+  settingsManualTitle: "Manual (by you)",
+  settingsManualDesc: "You verify sources and mark entries as reviewed manually.",
+  settingsAgentVerifTitle: "Assisted by Verifier Agent",
+  settingsAgentVerifDesc: "Cross-checks sources and stores reviewed_by: agent:<name>.",
+  settingsVerifierAgentLabel: "Verifier Agent Name",
+  settingsAllowMcpTool: (tool) => `Allow MCP ${tool}`,
+  settingsSecLearning: "5. Learning & Understanding",
+  settingsProjectLevelsTitle: "Enable understanding levels on Projects",
+  settingsProjectLevelsDesc: "Tracks new / seen / understood / mastered on project pages too.",
+  settingsSecDiagrams: "6. Diagrams",
+  settingsMermaidLabel: "Enable local Mermaid rendering (v0.2)",
+  settingsPlantUmlLabel: "Optional Local PlantUML Renderer URL",
+  pageTypeName: (pt) => {
+    const map: Record<EPageType, string> = {
+      [EPageType.Project]: "Project",
+      [EPageType.Technology]: "Technology",
+      [EPageType.Concept]: "Concept",
+      [EPageType.Usage]: "Usage",
+      [EPageType.RequestedNote]: "Requested Note",
+      [EPageType.Note]: "Note",
+    };
+    return map[pt] ?? pt;
+  },
+  trustLabelText: (l) => l,
+  levelText: (l) => l,
+};
+
+const ES: ITranslations = {
+  workspaceAreas: "Espacios",
+  curationSection: "Curación",
+  projects: "Proyectos",
+  technologies: "Tecnologías",
+  concepts: "Conceptos",
+  requestedNotes: "Notas solicitadas",
+  notes: "Notas",
+  relationProposals: "Propuestas de Relación",
+  relationshipMap: "Mapa de Relaciones",
+  searchPlaceholder: "Buscar",
+  settings: "Ajustes",
+  mcpActive: "MCP activo",
+  lightMode: "Claro",
+  darkMode: "Oscuro",
+  systemMode: "Sistema",
+  registerProject: "Registrar Proyecto",
+  backToCatalog: "Volver al catálogo",
+  trustAxisTitle: "Eje Epistémico · Confianza en Fuentes",
+  understandingAxisTitle: "Eje Cognitivo · Entendimiento",
+  understandingDisclaimer: "El entendimiento personal no invalida ni sustituye la veracidad empírica de las fuentes.",
+  markReviewed: "Marcar revisado",
+  trustReviewedHint: "Fuentes confirmadas manualmente; la confianza es independiente del entendimiento.",
+  trustUnreviewedHint: "Escrito por agente; revisa las fuentes abajo para confirmarlo.",
+  sourcesTitle: "Fuentes",
+  relationsTitle: "Relaciones",
+  usagesTitle: "Enlaces de Uso y Decisiones",
+  usedInProjectsTitle: "Usado en Proyectos",
+  precedentBadge: "PRECEDENTE · Otro proyecto",
+  precedentInfo: "Nota de archivo: esta entrada pertenece a otro proyecto y se muestra solo como precedente referencial, nunca como hecho del proyecto activo.",
+  pendingProposals: "Propuestas Sugeridas por Agentes",
+  approvedVocabulary: "Vocabulario Aprobado · Tipos Canónicos",
+  approve: "Aprobar e incorporar",
+  reject: "Rechazar",
+  exportJson: "Exportar JSON",
+  rebuildIndex: "Reindexar FTS5",
+  saveChanges: "Guardar cambios",
+  saved: "Guardado",
+  copyMcpUrl: "Copiar URL MCP",
+  copied: "Copiado",
+  onboardingWelcome: "Bienvenido a Herbarium",
+  onboardingSubtitle: "Tu cuaderno de campo botánico local-first para conocimiento técnico escrito junto a tus agentes de código.",
+  createNewGarden: "Crear nuevo jardín",
+  openExistingGarden: "Abrir jardín existente",
+  selectFolder: "Seleccionar carpeta de jardín",
+  initializeGarden: "Inicializar jardín",
+  allFilter: "Todos",
+  filterBySlug: "Filtrar por nombre o alias...",
+  noSpecimens: "Aún no hay entradas en esta sección. Conecta tu agente a /mcp o registra un proyecto.",
+  emptyProposals: "No hay propuestas de relación pendientes.",
+  updatedLabel: "actualizado",
+  authorLabel: "autor",
+  aliasesLabel: "Alias",
+  sourcesCount: (n) => (n === 1 ? "1 fuente" : `${n} fuentes`),
+  noRelations: "Sin relaciones registradas.",
+  outgoingLabel: "saliente",
+  inverseLabel: "inversa",
+  whyLabel: "Por qué",
+  alternativesLabel: "Alternativas",
+  noExternalRef: "sin referencia externa",
+  openRepository: "Abrir repositorio",
+  taxonomicFolio: "Catálogo",
+  trustFilterLabel: "Confianza",
+  levelFilterLabel: "Nivel",
+  cognitiveDistribution: "Distribución de Entendimiento",
+  contextProjectLabel: "Proyecto activo",
+  noneOption: "Ninguno",
+  noSearchResults: (q) => `No se encontraron resultados para "${q}".`,
+  pendingCount: (n) => `${n} pendientes`,
+  canonicalTypesCount: (n) => `${n} tipos canónicos`,
+  inverseFieldLabel: "inversa",
+  exampleLabel: "Ejemplo",
+  waitingEdgeLabel: "Enlace en espera",
+  cancelLabel: "Cancelar",
+  settingsSecAppearance: "1. Apariencia e Idioma",
+  settingsLanguageLabel: "Idioma",
+  settingsThemeLabel: "Tema",
+  settingsVaultTitleLabel: "Nombre visible del jardín",
+  settingsSecDesktopMcp: "2. Aplicación de Escritorio y Servidor MCP",
+  settingsMcpEndpointLabel: "Endpoint MCP",
+  settingsMinimizeTrayTitle: "Minimizar a la bandeja del sistema al cerrar",
+  settingsMinimizeTrayDesc: "Mantiene activo el servidor MCP local cuando cierras la ventana.",
+  settingsSecGardenData: "3. Jardín y Datos",
+  settingsOpenFolder: "Abrir carpeta",
+  settingsIndexedPages: (n) => `${n} páginas indexadas.`,
+  settingsSecAgentsVerif: "4. Agentes y Verificación",
+  settingsManualTitle: "Manual (por ti)",
+  settingsManualDesc: "Revisas las fuentes y marcas las entradas como revisadas manualmente.",
+  settingsAgentVerifTitle: "Asistido por agente verificador",
+  settingsAgentVerifDesc: "Contrasta fuentes y guarda reviewed_by: agent:<nombre>.",
+  settingsVerifierAgentLabel: "Nombre del agente verificador",
+  settingsAllowMcpTool: (tool) => `Permitir MCP ${tool}`,
+  settingsSecLearning: "5. Aprendizaje y Entendimiento",
+  settingsProjectLevelsTitle: "Activar niveles de entendimiento en Proyectos",
+  settingsProjectLevelsDesc: "Registra nuevo / visto / entendido / dominado también en páginas de proyectos.",
+  settingsSecDiagrams: "6. Diagramas",
+  settingsMermaidLabel: "Activar renderizado local de Mermaid (v0.2)",
+  settingsPlantUmlLabel: "URL opcional de renderizador local de PlantUML",
+  pageTypeName: (pt) => {
+    const map: Record<EPageType, string> = {
+      [EPageType.Project]: "Proyecto",
+      [EPageType.Technology]: "Tecnología",
+      [EPageType.Concept]: "Concepto",
+      [EPageType.Usage]: "Uso",
+      [EPageType.RequestedNote]: "Nota solicitada",
+      [EPageType.Note]: "Nota",
+    };
+    return map[pt] ?? pt;
+  },
+  trustLabelText: (l) => {
+    const map: Record<ETrustLabel, string> = {
+      [ETrustLabel.AgentSourced]: "Agente, con fuente",
+      [ETrustLabel.AgentNoSource]: "Agente, sin fuente",
+      [ETrustLabel.ReviewedByUser]: "Revisado por ti",
+      [ETrustLabel.ReviewedByAgent]: "Revisado por agente",
+    };
+    return map[l] ?? l;
+  },
+  levelText: (l) => {
+    const map: Record<EUnderstandingLevel, string> = {
+      [EUnderstandingLevel.New]: "nuevo",
+      [EUnderstandingLevel.Seen]: "visto",
+      [EUnderstandingLevel.Understood]: "entendido",
+      [EUnderstandingLevel.Mastered]: "dominado",
+    };
+    return map[l] ?? l;
+  },
+};
+
+/**
+ * Returns the localized string dictionary for the selected {@link EUILanguage}.
+ *
+ * @param lang - Target UI language (`en` or `es`).
+ * @returns Matching {@link ITranslations} table.
+ */
+export function getTranslations(lang: EUILanguage): ITranslations {
+  return lang === EUILanguage.Spanish ? ES : EN;
+}

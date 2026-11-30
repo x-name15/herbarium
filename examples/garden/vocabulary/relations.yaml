@@ -1,0 +1,22 @@
+types:
+  - name: uses
+    meaning: Source uses target directly.
+    inverse_label: used by
+  - name: depends_on
+    meaning: Source requires target to function.
+    inverse_label: depended on by
+  - name: implements
+    meaning: Source implements the specification or contract defined by target.
+    inverse_label: implemented by
+  - name: part_of
+    meaning: Source is a component or subset of target.
+    inverse_label: contains
+  - name: alternative_to
+    meaning: Source can be chosen instead of target for a similar role.
+    inverse_label: alternative to
+  - name: complements
+    meaning: Source works alongside target to improve a solution.
+    inverse_label: complemented by
+  - name: requires
+    meaning: Source cannot be adopted without target.
+    inverse_label: required by

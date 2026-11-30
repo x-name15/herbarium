@@ -1,0 +1,21 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "Herbarium",
+  "outputfilename": "herbarium-desktop",
+  "frontend:dir": "frontend",
+  "frontend:install": "npm install",
+  "frontend:build": "npm run build",
+  "frontend:dev:watcher": "npm run dev",
+  "frontend:dev:serverUrl": "http://127.0.0.1:5173",
+  "author": {
+    "name": "Felix Manrique"
+  },
+  "info": {
+    "companyName": "Herbarium",
+    "productName": "Herbarium",
+    "productVersion": "0.1.0",
+    "copyright": "GNU General Public License v3.0",
+    "comments": "Local-first botanical knowledge archive powered by MCP"
+  },
+  "nsisType": "multiple"
+}

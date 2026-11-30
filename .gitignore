@@ -1,0 +1,27 @@
+# Go binaries and test outputs
+bin/
+dist/
+*.exe
+*.test
+*.out
+coverage.txt
+
+# Frontend dependencies and build artifacts
+web/node_modules/
+web/dist/
+desktop/frontend/node_modules/
+desktop/frontend/dist/
+desktop/build/bin/
+
+# Local development gardens and SQLite files
+tmp-garden/
+.herbarium/
+*.db
+*.db-shm
+*.db-wal
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

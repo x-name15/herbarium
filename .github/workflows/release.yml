@@ -1,0 +1,188 @@
+name: herbarium Release
+
+on:
+  workflow_run:
+    workflows: ["herbarium Entry Gate"]
+    types: [completed]
+    branches: [main, develop]
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.changelog.outputs.version }}
+      tag: ${{ steps.changelog.outputs.tag }}
+      name: ${{ steps.changelog.outputs.name }}
+      prerelease: ${{ steps.changelog.outputs.prerelease }}
+      exists: ${{ steps.changelog.outputs.exists }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - name: Resolve release metadata from CHANGELOG.md
+        id: changelog
+        env:
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          BASE_VERSION=$(grep -m1 '^## \[' CHANGELOG.md | sed 's/^## \[\([^]]*\)\].*/\1/')
+          TITLE=$(grep -m1 '^## \[' CHANGELOG.md | sed 's/^## \[[^]]*\] - [0-9-]* — //')
+          SHORT_SHA="${HEAD_SHA:0:7}"
+
+          if [ "$HEAD_BRANCH" = "develop" ]; then
+            VERSION="${BASE_VERSION}-dev.${SHORT_SHA}"
+            PRERELEASE="true"
+            RELEASE_NAME="v${VERSION} — Pre-release (${TITLE})"
+          else
+            VERSION="${BASE_VERSION}"
+            PRERELEASE="false"
+            RELEASE_NAME="v${VERSION} — ${TITLE}"
+          fi
+
+          TAG="v${VERSION}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "name=${RELEASE_NAME}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=${PRERELEASE}" >> "$GITHUB_OUTPUT"
+
+          if git rev-parse "${TAG}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          awk '/^## \[/{if(found) exit; found=1; next} /^---$/{if(found) exit} found{print}' CHANGELOG.md > release_notes.md
+
+      - name: Upload release notes
+        if: steps.changelog.outputs.exists == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: release_notes.md
+
+  build-cli:
+    needs: prepare
+    if: needs.prepare.outputs.exists == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Build cross-platform CLI binaries
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          mkdir -p dist
+          BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          LDFLAGS="-s -w -X github.com/x-name15/herbarium/internal/version.Version=${VERSION} -X github.com/x-name15/herbarium/internal/version.Commit=${COMMIT} -X github.com/x-name15/herbarium/internal/version.BuildDate=${BUILD_DATE}"
+          GOOS=linux   GOARCH=amd64 go build -ldflags "${LDFLAGS}" -o "dist/herbarium_${VERSION}_linux_amd64" ./cmd/herbarium
+          GOOS=linux   GOARCH=arm64 go build -ldflags "${LDFLAGS}" -o "dist/herbarium_${VERSION}_linux_arm64" ./cmd/herbarium
+          GOOS=darwin  GOARCH=arm64 go build -ldflags "${LDFLAGS}" -o "dist/herbarium_${VERSION}_darwin_arm64" ./cmd/herbarium
+          GOOS=windows GOARCH=amd64 go build -ldflags "${LDFLAGS}" -o "dist/herbarium_${VERSION}_windows_amd64.exe" ./cmd/herbarium
+
+      - name: Upload CLI binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-binaries
+          path: dist/*
+
+  build-desktop-windows:
+    needs: prepare
+    if: needs.prepare.outputs.exists == 'false'
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Wails CLI and Go Wails module
+        shell: pwsh
+        run: |
+          go install github.com/wailsapp/wails/v2/cmd/wails@latest
+          go get github.com/wailsapp/wails/v2
+
+      - name: Build Wails desktop app and NSIS installer
+        shell: pwsh
+        working-directory: desktop
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          wails build -tags desktop -nsis
+          New-Item -ItemType Directory -Force -Path ../dist-desktop | Out-Null
+          Get-ChildItem -Path build/bin -Filter "*-installer.exe" | ForEach-Object {
+            Copy-Item $_.FullName "../dist-desktop/herbarium_${env:VERSION}_windows_amd64_installer.exe"
+          }
+          if (Test-Path "build/bin/herbarium-desktop.exe") {
+            Copy-Item "build/bin/herbarium-desktop.exe" "../dist-desktop/herbarium-desktop_${env:VERSION}_windows_amd64.exe"
+          }
+
+      - name: Upload Windows desktop artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-windows
+          path: dist-desktop/*
+
+  publish:
+    needs: [prepare, build-cli, build-desktop-windows]
+    if: needs.prepare.outputs.exists == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-bundle
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p dist
+          cp release-bundle/cli-binaries/* dist/
+          cp release-bundle/desktop-windows/* dist/
+          cp release-bundle/release-notes/release_notes.md release_notes.md
+
+      - name: Create Git tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -a "${{ needs.prepare.outputs.tag }}" -m "Release ${{ needs.prepare.outputs.tag }}"
+          git push origin "${{ needs.prepare.outputs.tag }}"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: ${{ needs.prepare.outputs.name }}
+          body_path: release_notes.md
+          prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
+          files: dist/*
