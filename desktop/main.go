@@ -1,4 +1,4 @@
-//go:build desktop
+//go:build desktop || bindings
 
 // Command herbarium-desktop runs Herbarium as a native Wails desktop application with embedded MCP server.
 package main
