@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   Herbarium Dual Design System
+   Light: Botanical Knowledge Archive
+   Dark:  Nocturnal Herbarium
+   ========================================================================== */
+
+:root,
+[data-theme="light"] {
+  --surface: #fbf9f5;
+  --surface-low: #f5f3f0;
+  --surface-container: #efeeea;
+  --surface-high: #e9e8e4;
+  --surface-highest: #e4e2df;
+  --surface-lowest: #ffffff;
+
+  --on-surface: #1b1c1a;
+  --on-surface-variant: #414943;
+  --on-surface-muted: #717973;
+
+  --border-hairline: #e7e8e2;
+  --outline-variant: #c0c9c1;
+
+  --primary: #14422d;
+  --primary-container: #2d5a43;
+  --on-primary: #ffffff;
+  --primary-soft: #eef3ed;
+  --primary-fixed: #bceecf;
+  --on-primary-fixed-variant: #224f39;
+
+  --secondary: #5c6059;
+  --secondary-container: #e0e4db;
+
+  --tertiary: #8b5e2b;
+  --tertiary-soft: #f5ead9;
+  --tertiary-border: #d9be98;
+
+  --error: #ba1a1a;
+  --error-soft: #ffdad6;
+
+  --font-serif: "EB Garamond", "Iowan Old Style", Georgia, serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+
+  --shadow-card: 0 1px 3px rgba(25, 26, 24, 0.04), 0 4px 14px rgba(25, 26, 24, 0.03);
+}
+
+[data-theme="dark"] {
+  --surface: #111412;
+  --surface-low: #181b19;
+  --surface-container: #1d201e;
+  --surface-high: #242926;
+  --surface-highest: #2e3330;
+  --surface-lowest: #0c0f0d;
+
+  --on-surface: #e1e3df;
+  --on-surface-variant: #c2c8c0;
+  --on-surface-muted: #8a8e84;
+
+  --border-hairline: rgba(234, 232, 225, 0.08);
+  --outline-variant: #3c423d;
+
+  --primary: #adcfb3;
+  --primary-container: #2c4e39;
+  --on-primary: #12261a;
+  --primary-soft: rgba(126, 159, 133, 0.14);
+  --primary-fixed: #2c4e39;
+  --on-primary-fixed-variant: #c8ebce;
+
+  --secondary: #8a8e84;
+  --secondary-container: #252b27;
+
+  --tertiary: #efbe81;
+  --tertiary-soft: rgba(196, 151, 94, 0.16);
+  --tertiary-border: rgba(239, 190, 129, 0.35);
+
+  --error: #ffb4ab;
+  --error-soft: rgba(147, 0, 10, 0.35);
+
+  --font-serif: "EB Garamond", "Iowan Old Style", Georgia, serif;
+  --font-sans: "Manrope", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+
+  --shadow-card: 0 8px 28px -4px rgba(8, 10, 9, 0.55);
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-surface-low: var(--surface-low);
+  --color-surface-container: var(--surface-container);
+  --color-surface-high: var(--surface-high);
+  --color-surface-highest: var(--surface-highest);
+  --color-surface-lowest: var(--surface-lowest);
+  --color-on-surface: var(--on-surface);
+  --color-on-surface-variant: var(--on-surface-variant);
+  --color-on-surface-muted: var(--on-surface-muted);
+  --color-hairline: var(--border-hairline);
+  --color-outline-variant: var(--outline-variant);
+  --color-primary: var(--primary);
+  --color-primary-container: var(--primary-container);
+  --color-on-primary: var(--on-primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-fixed: var(--primary-fixed);
+  --color-on-primary-fixed-variant: var(--on-primary-fixed-variant);
+  --color-secondary: var(--secondary);
+  --color-secondary-container: var(--secondary-container);
+  --color-tertiary: var(--tertiary);
+  --color-tertiary-soft: var(--tertiary-soft);
+  --color-tertiary-border: var(--tertiary-border);
+  --color-error: var(--error);
+  --color-error-soft: var(--error-soft);
+  --font-serif: var(--font-serif);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--surface);
+  color: var(--on-surface);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.material-symbols-outlined {
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 20;
+  user-select: none;
+  line-height: 1;
+}

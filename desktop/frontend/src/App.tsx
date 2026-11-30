@@ -1,0 +1,366 @@
+import { useEffect, useState } from "preact/hooks";
+import {
+  EPageType,
+  EProposalStatus,
+  EUILanguage,
+  EUITheme,
+  EUnderstandingLevel,
+  IHealthResponse,
+  IPageDetail,
+  IPageSummary,
+  IRelationProposal,
+  IRelationTypeDef,
+  IUserSettings,
+  TWorkspaceRoute,
+} from "./models";
+import { getTranslations } from "./i18n";
+import {
+  approveProposal,
+  fetchDesktopStatus,
+  fetchHealth,
+  fetchPageDetail,
+  fetchPages,
+  fetchProposals,
+  fetchSettings,
+  fetchVocabulary,
+  markPageReviewed,
+  openDesktopGarden,
+  registerProject,
+  rejectProposal,
+  updateSettings,
+  updateUnderstandingLevel,
+} from "./services/api";
+import { Sidebar } from "./components/Sidebar";
+import { OnboardingView } from "./pages/OnboardingView";
+import { CatalogView } from "./pages/CatalogView";
+import { PageDetailView } from "./pages/PageDetailView";
+import { SearchView } from "./pages/SearchView";
+import { ProposalsView } from "./pages/ProposalsView";
+import { SettingsView } from "./pages/SettingsView";
+
+function resolveTheme(theme: EUITheme): "light" | "dark" {
+  if (theme === EUITheme.Light || theme === EUITheme.Dark) {
+    return theme;
+  }
+  if (typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
+    return "dark";
+  }
+  return "light";
+}
+
+/**
+ * Root Herbarium Desktop application integrating Wails bindings, dual Light/Dark
+ * botanical themes, English/Spanish i18n, and all v0.1.0 workspace views.
+ *
+ * @returns Root Preact layout element.
+ */
+export function App() {
+  const [route, setRoute] = useState<TWorkspaceRoute>("projects");
+  const [health, setHealth] = useState<IHealthResponse | null>(null);
+  const [settings, setSettings] = useState<IUserSettings | null>(null);
+  const [language, setLanguage] = useState<EUILanguage>(EUILanguage.English);
+  const [theme, setTheme] = useState<EUITheme>(EUITheme.System);
+
+  const [projects, setProjects] = useState<IPageSummary[]>([]);
+  const [technologies, setTechnologies] = useState<IPageSummary[]>([]);
+  const [concepts, setConcepts] = useState<IPageSummary[]>([]);
+  const [proposals, setProposals] = useState<IRelationProposal[]>([]);
+  const [vocabulary, setVocabulary] = useState<IRelationTypeDef[]>([]);
+  const [selectedDetail, setSelectedDetail] = useState<IPageDetail | null>(null);
+
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [copiedMcp, setCopiedMcp] = useState(false);
+  const [showRegisterModal, setShowRegisterModal] = useState(false);
+  const [projTitle, setProjTitle] = useState("");
+  const [projSlug, setProjSlug] = useState("");
+  const [projRemote, setProjRemote] = useState("");
+  const [projSubpath, setProjSubpath] = useState("");
+  const [projSummary, setProjSummary] = useState("");
+
+  const resolvedTheme = resolveTheme(theme);
+  const t = getTranslations(language);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", resolvedTheme);
+  }, [resolvedTheme]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSelectedDetail(null);
+        setRoute("search");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  async function refreshAll() {
+    setErrorMsg(null);
+    try {
+      const desktopStatus = await fetchDesktopStatus();
+      if (desktopStatus && !desktopStatus.has_garden) {
+        setRoute("onboarding");
+        return;
+      }
+
+      const [h, s, prj, tech, cpt, propsList, vocab] = await Promise.all([
+        fetchHealth(),
+        fetchSettings(),
+        fetchPages(EPageType.Project),
+        fetchPages(EPageType.Technology),
+        fetchPages(EPageType.Concept),
+        fetchProposals(),
+        fetchVocabulary(),
+      ]);
+
+      setHealth(h);
+      setSettings(s);
+      setLanguage(s.ui_language);
+      setTheme(s.theme);
+      setProjects(prj);
+      setTechnologies(tech);
+      setConcepts(cpt);
+      setProposals(propsList);
+      setVocabulary(vocab);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Unable to connect to Herbarium backend");
+    }
+  }
+
+  useEffect(() => {
+    void refreshAll();
+  }, []);
+
+  async function openPage(slug: string) {
+    setErrorMsg(null);
+    try {
+      const detail = await fetchPageDetail(slug);
+      setSelectedDetail(detail);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to load specimen");
+    }
+  }
+
+  async function handleSaveSettings(next: IUserSettings) {
+    const saved = await updateSettings(next);
+    setSettings(saved);
+    setLanguage(saved.ui_language);
+    setTheme(saved.theme);
+  }
+
+  async function handleQuickThemeToggle(nextTheme: EUITheme) {
+    setTheme(nextTheme);
+    if (settings) {
+      await handleSaveSettings({ ...settings, theme: nextTheme });
+    }
+  }
+
+  async function handleRegisterProject(e: Event) {
+    e.preventDefault();
+    try {
+      await registerProject({
+        slug: projSlug,
+        title: projTitle,
+        remote: projRemote,
+        subpath: projSubpath,
+        summary: projSummary,
+      });
+      setShowRegisterModal(false);
+      setProjTitle("");
+      setProjSlug("");
+      setProjRemote("");
+      setProjSubpath("");
+      setProjSummary("");
+      await refreshAll();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to register project");
+    }
+  }
+
+  const listenAddr = health?.listen_addr ?? "127.0.0.1:4321";
+  const mcpUrl = `http://${listenAddr}/mcp`;
+  const pendingProposals = proposals.filter((p) => p.status === EProposalStatus.Pending).length;
+
+  async function handleCopyMcpUrl() {
+    await navigator.clipboard.writeText(mcpUrl);
+    setCopiedMcp(true);
+    setTimeout(() => setCopiedMcp(false), 1800);
+  }
+
+  return (
+    <div class="flex min-h-screen bg-surface text-on-surface">
+      {route !== "onboarding" && (
+        <Sidebar
+          t={t}
+          route={route}
+          vaultTitle={settings?.vault_title ?? health?.vault_title ?? "main-garden"}
+          version={health?.version ?? "0.1.0"}
+          listenAddr={listenAddr}
+          counts={{
+            projects: projects.length,
+            technologies: technologies.length,
+            concepts: concepts.length,
+            pendingProposals,
+          }}
+          resolvedTheme={resolvedTheme}
+          onNavigate={(next) => {
+            setSelectedDetail(null);
+            setRoute(next);
+          }}
+          onToggleTheme={(next) => void handleQuickThemeToggle(next)}
+          onCopyMcpUrl={() => void handleCopyMcpUrl()}
+          copiedMcp={copiedMcp}
+        />
+      )}
+
+      <main class="flex-1 min-w-0">
+        {errorMsg && (
+          <div class="mx-6 mt-4 px-4 py-2.5 rounded-lg bg-error-soft border border-error/30 text-error text-xs font-mono">
+            {errorMsg}
+          </div>
+        )}
+
+        {route === "onboarding" ? (
+          <OnboardingView
+            t={t}
+            language={language}
+            theme={theme}
+            mcpUrl={mcpUrl}
+            onChangeLanguage={setLanguage}
+            onChangeTheme={setTheme}
+            onOpenGarden={async (dir) => {
+              await openDesktopGarden(dir);
+              setRoute("projects");
+              await refreshAll();
+            }}
+          />
+        ) : selectedDetail ? (
+          <PageDetailView
+            t={t}
+            detail={selectedDetail}
+            projectLevelsEnabled={settings?.project_levels_enabled ?? false}
+            onBack={() => setSelectedDetail(null)}
+            onNavigateSlug={(slug) => void openPage(slug)}
+            onMarkReviewed={async (slug) => {
+              await markPageReviewed(slug);
+              await openPage(slug);
+              await refreshAll();
+            }}
+            onChangeLevel={async (slug, level: EUnderstandingLevel) => {
+              await updateUnderstandingLevel(slug, level);
+              await openPage(slug);
+              await refreshAll();
+            }}
+          />
+        ) : route === "search" ? (
+          <SearchView t={t} projects={projects} onSelectSlug={(slug) => void openPage(slug)} />
+        ) : route === "proposals" ? (
+          <ProposalsView
+            t={t}
+            vocabulary={vocabulary}
+            proposals={proposals}
+            onApprove={async (id) => {
+              await approveProposal(id);
+              await refreshAll();
+            }}
+            onReject={async (id) => {
+              await rejectProposal(id);
+              await refreshAll();
+            }}
+          />
+        ) : route === "settings" && settings ? (
+          <SettingsView
+            t={t}
+            settings={settings}
+            gardenDir={health?.garden_dir ?? ""}
+            mcpUrl={mcpUrl}
+            onSave={handleSaveSettings}
+          />
+        ) : (
+          <CatalogView
+            t={t}
+            pageType={
+              route === "technologies"
+                ? EPageType.Technology
+                : route === "concepts"
+                  ? EPageType.Concept
+                  : EPageType.Project
+            }
+            pages={
+              route === "technologies"
+                ? technologies
+                : route === "concepts"
+                  ? concepts
+                  : projects
+            }
+            onSelectSlug={(slug) => void openPage(slug)}
+            onOpenRegisterProject={() => setShowRegisterModal(true)}
+          />
+        )}
+      </main>
+
+      {showRegisterModal && (
+        <div
+          class="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
+          onClick={() => setShowRegisterModal(false)}
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleRegisterProject}
+            class="bg-surface-low border border-hairline rounded-xl p-6 w-full max-w-md flex flex-col gap-3"
+          >
+            <h2 class="font-serif text-2xl text-on-surface m-0">{t.registerProject}</h2>
+            <input
+              required
+              placeholder="Project title (e.g. Genesis)"
+              value={projTitle}
+              onInput={(e) => setProjTitle((e.currentTarget as HTMLInputElement).value)}
+              class="bg-surface-lowest border border-hairline rounded-md px-3 py-2 text-xs text-on-surface"
+            />
+            <input
+              placeholder="Canonical slug (optional)"
+              value={projSlug}
+              onInput={(e) => setProjSlug((e.currentTarget as HTMLInputElement).value)}
+              class="bg-surface-lowest border border-hairline rounded-md px-3 py-2 font-mono text-xs text-on-surface"
+            />
+            <input
+              placeholder="Git remote URL (optional for local repo)"
+              value={projRemote}
+              onInput={(e) => setProjRemote((e.currentTarget as HTMLInputElement).value)}
+              class="bg-surface-lowest border border-hairline rounded-md px-3 py-2 font-mono text-xs text-on-surface"
+            />
+            <input
+              placeholder="Monorepo subpath (optional)"
+              value={projSubpath}
+              onInput={(e) => setProjSubpath((e.currentTarget as HTMLInputElement).value)}
+              class="bg-surface-lowest border border-hairline rounded-md px-3 py-2 font-mono text-xs text-on-surface"
+            />
+            <input
+              placeholder="Short summary"
+              value={projSummary}
+              onInput={(e) => setProjSummary((e.currentTarget as HTMLInputElement).value)}
+              class="bg-surface-lowest border border-hairline rounded-md px-3 py-2 text-xs text-on-surface"
+            />
+            <div class="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowRegisterModal(false)}
+                class="px-3 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-on-surface cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                class="px-4 py-1.5 rounded-md bg-primary text-on-primary text-xs font-medium cursor-pointer"
+              >
+                {t.registerProject}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

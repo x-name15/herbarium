@@ -59,6 +59,8 @@ func (h *handler) health(w http.ResponseWriter, _ *http.Request) {
 		"status":                 "ok",
 		"version":                version.Version,
 		"garden_dir":             cfg.GardenDir,
+		"listen_addr":            cfg.ListenAddr,
+		"vault_title":            cfg.VaultTitle,
 		"ui_language":            cfg.UILanguage,
 		"theme":                  cfg.Theme,
 		"verification_mode":      cfg.VerificationMode,

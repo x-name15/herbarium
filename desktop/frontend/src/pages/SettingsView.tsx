@@ -1,0 +1,381 @@
+import { useEffect, useState } from "preact/hooks";
+import {
+  EUILanguage,
+  EUITheme,
+  EVerificationMode,
+  IUserSettings,
+} from "../models";
+import { ITranslations } from "../i18n";
+import {
+  getStateExportUrl,
+  isWailsDesktop,
+  openGardenInFileManager,
+  rebuildIndex,
+} from "../services/api";
+
+type TSettingsViewProps = {
+  t: ITranslations;
+  settings: IUserSettings;
+  gardenDir: string;
+  mcpUrl: string;
+  onSave: (next: IUserSettings) => Promise<void>;
+};
+
+/**
+ * Six-section Notion-style Settings panel localized in English and Spanish:
+ * Appearance & Language, App & MCP, Garden & Data, Agents & Verification, Learning, Diagrams.
+ *
+ * @param props - Current settings, garden metadata, and persistence callback.
+ * @returns Settings view element.
+ */
+export function SettingsView({
+  t,
+  settings,
+  gardenDir,
+  mcpUrl,
+  onSave,
+}: TSettingsViewProps) {
+  const [draft, setDraft] = useState<IUserSettings>(settings);
+  const [saving, setSaving] = useState(false);
+  const [savedFlag, setSavedFlag] = useState(false);
+  const [reindexMsg, setReindexMsg] = useState<string | null>(null);
+  const [copiedMcp, setCopiedMcp] = useState(false);
+
+  useEffect(() => {
+    setDraft(settings);
+  }, [settings]);
+
+  async function handleSave(e: Event) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await onSave(draft);
+      setSavedFlag(true);
+      setTimeout(() => setSavedFlag(false), 2000);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleRebuild() {
+    const count = await rebuildIndex();
+    setReindexMsg(t.settingsIndexedPages(count));
+    setTimeout(() => setReindexMsg(null), 3000);
+  }
+
+  async function handleCopyMcp() {
+    await navigator.clipboard.writeText(mcpUrl);
+    setCopiedMcp(true);
+    setTimeout(() => setCopiedMcp(false), 1800);
+  }
+
+  return (
+    <form onSubmit={handleSave} class="max-w-4xl mx-auto px-6 py-7 flex flex-col gap-6">
+      <header class="pb-4 border-b border-hairline">
+        <div class="font-mono text-[11px] text-secondary mb-1">.herbarium/config.yaml</div>
+        <h1 class="font-serif text-4xl font-normal text-on-surface m-0">{t.settings}</h1>
+      </header>
+
+      {/* 1. Appearance & Language */}
+      <section class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-4">
+        <h2 class="font-serif text-2xl text-on-surface m-0">{t.settingsSecAppearance}</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-surface-lowest border border-hairline rounded-lg p-3.5">
+            <div class="font-mono text-[11px] uppercase text-secondary mb-2">
+              {t.settingsLanguageLabel}
+            </div>
+            <div class="inline-flex rounded-md border border-hairline bg-surface-container p-0.5 text-xs">
+              {[
+                { label: "Español", value: EUILanguage.Spanish },
+                { label: "English", value: EUILanguage.English },
+              ].map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setDraft({ ...draft, ui_language: opt.value })}
+                  class={`px-3 py-1 rounded cursor-pointer ${
+                    draft.ui_language === opt.value
+                      ? "bg-primary text-on-primary font-medium"
+                      : "text-on-surface-variant"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div class="bg-surface-lowest border border-hairline rounded-lg p-3.5">
+            <div class="font-mono text-[11px] uppercase text-secondary mb-2">
+              {t.settingsThemeLabel}
+            </div>
+            <div class="inline-flex rounded-md border border-hairline bg-surface-container p-0.5 text-xs">
+              {[
+                { label: t.systemMode, value: EUITheme.System },
+                { label: t.lightMode, value: EUITheme.Light },
+                { label: t.darkMode, value: EUITheme.Dark },
+              ].map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setDraft({ ...draft, theme: opt.value })}
+                  class={`px-3 py-1 rounded cursor-pointer ${
+                    draft.theme === opt.value
+                      ? "bg-primary text-on-primary font-medium"
+                      : "text-on-surface-variant"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <label class="flex flex-col gap-1.5 text-xs">
+          <span class="font-mono uppercase text-[11px] text-secondary">
+            {t.settingsVaultTitleLabel}
+          </span>
+          <input
+            class="bg-surface-lowest border border-hairline rounded-md px-3 py-2 font-mono text-xs text-on-surface focus:outline-none focus:border-primary"
+            value={draft.vault_title}
+            onInput={(e) =>
+              setDraft({ ...draft, vault_title: (e.currentTarget as HTMLInputElement).value })
+            }
+          />
+        </label>
+      </section>
+
+      {/* 2. App & MCP */}
+      <section class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-4">
+        <h2 class="font-serif text-2xl text-on-surface m-0">{t.settingsSecDesktopMcp}</h2>
+        <div class="bg-surface-lowest border border-hairline rounded-lg p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="font-mono text-[11px] uppercase text-secondary">
+              {t.settingsMcpEndpointLabel}
+            </div>
+            <div class="font-mono text-xs text-primary mt-0.5">{mcpUrl}</div>
+          </div>
+          <button
+            type="button"
+            onClick={handleCopyMcp}
+            class="px-3 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary cursor-pointer"
+          >
+            {copiedMcp ? t.copied : t.copyMcpUrl}
+          </button>
+        </div>
+
+        <label class="flex items-center justify-between bg-surface-lowest border border-hairline rounded-lg p-3.5 text-xs cursor-pointer">
+          <div>
+            <div class="font-medium text-on-surface">{t.settingsMinimizeTrayTitle}</div>
+            <div class="text-secondary">{t.settingsMinimizeTrayDesc}</div>
+          </div>
+          <input
+            type="checkbox"
+            checked={draft.desktop.minimize_to_tray}
+            onChange={(e) =>
+              setDraft({
+                ...draft,
+                desktop: {
+                  ...draft.desktop,
+                  minimize_to_tray: (e.currentTarget as HTMLInputElement).checked,
+                },
+              })
+            }
+          />
+        </label>
+      </section>
+
+      {/* 3. Garden & Data */}
+      <section class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-4">
+        <h2 class="font-serif text-2xl text-on-surface m-0">{t.settingsSecGardenData}</h2>
+        <div class="bg-surface-lowest border border-hairline rounded-lg p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <span class="font-mono text-xs text-on-surface break-all">{gardenDir}</span>
+          {isWailsDesktop() && (
+            <button
+              type="button"
+              onClick={() => void openGardenInFileManager()}
+              class="px-3 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-on-surface cursor-pointer"
+            >
+              {t.settingsOpenFolder}
+            </button>
+          )}
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => void handleRebuild()}
+            class="px-3 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary cursor-pointer"
+          >
+            {t.rebuildIndex}
+          </button>
+          <a
+            href={getStateExportUrl()}
+            download="herbarium-learning-state.json"
+            class="px-3 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary no-underline"
+          >
+            {t.exportJson}
+          </a>
+          {reindexMsg && <span class="font-mono text-xs text-primary">{reindexMsg}</span>}
+        </div>
+      </section>
+
+      {/* 4. Agents & Verification */}
+      <section class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-4">
+        <h2 class="font-serif text-2xl text-on-surface m-0">{t.settingsSecAgentsVerif}</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() =>
+              setDraft({ ...draft, verification_mode: EVerificationMode.Manual })
+            }
+            class={`text-left p-4 rounded-lg border cursor-pointer ${
+              draft.verification_mode === EVerificationMode.Manual
+                ? "bg-primary-soft border-primary"
+                : "bg-surface-lowest border-hairline"
+            }`}
+          >
+            <div class="font-medium text-sm text-on-surface">{t.settingsManualTitle}</div>
+            <div class="text-xs text-secondary mt-1">{t.settingsManualDesc}</div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setDraft({ ...draft, verification_mode: EVerificationMode.Agent })
+            }
+            class={`text-left p-4 rounded-lg border cursor-pointer ${
+              draft.verification_mode === EVerificationMode.Agent
+                ? "bg-primary-soft border-primary"
+                : "bg-surface-lowest border-hairline"
+            }`}
+          >
+            <div class="font-medium text-sm text-on-surface">{t.settingsAgentVerifTitle}</div>
+            <div class="text-xs text-secondary mt-1">{t.settingsAgentVerifDesc}</div>
+          </button>
+        </div>
+
+        {draft.verification_mode === EVerificationMode.Agent && (
+          <label class="flex flex-col gap-1.5 text-xs">
+            <span class="font-mono uppercase text-[11px] text-secondary">
+              {t.settingsVerifierAgentLabel}
+            </span>
+            <input
+              required
+              class="bg-surface-lowest border border-hairline rounded-md px-3 py-2 font-mono text-xs text-on-surface"
+              placeholder="claude-verifier"
+              value={draft.verifier_agent ?? ""}
+              onInput={(e) =>
+                setDraft({
+                  ...draft,
+                  verifier_agent: (e.currentTarget as HTMLInputElement).value,
+                })
+              }
+            />
+          </label>
+        )}
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-2">
+          {(["create_page", "update_page", "link_pages", "record_decision"] as const).map(
+            (key) => (
+              <label
+                key={key}
+                class="flex items-center justify-between bg-surface-lowest border border-hairline rounded-lg px-3.5 py-2.5 text-xs font-mono cursor-pointer"
+              >
+                <span class="text-on-surface">{t.settingsAllowMcpTool(key)}</span>
+                <input
+                  type="checkbox"
+                  checked={draft.tools_policy[key]}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      tools_policy: {
+                        ...draft.tools_policy,
+                        [key]: (e.currentTarget as HTMLInputElement).checked,
+                      },
+                    })
+                  }
+                />
+              </label>
+            )
+          )}
+        </div>
+      </section>
+
+      {/* 5. Learning */}
+      <section class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-3">
+        <h2 class="font-serif text-2xl text-on-surface m-0">{t.settingsSecLearning}</h2>
+        <label class="flex items-center justify-between bg-surface-lowest border border-hairline rounded-lg p-3.5 text-xs cursor-pointer">
+          <div>
+            <div class="font-medium text-on-surface">{t.settingsProjectLevelsTitle}</div>
+            <div class="text-secondary">{t.settingsProjectLevelsDesc}</div>
+          </div>
+          <input
+            type="checkbox"
+            checked={draft.project_levels_enabled}
+            onChange={(e) =>
+              setDraft({
+                ...draft,
+                project_levels_enabled: (e.currentTarget as HTMLInputElement).checked,
+              })
+            }
+          />
+        </label>
+      </section>
+
+      {/* 6. Diagrams */}
+      <section class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-4">
+        <h2 class="font-serif text-2xl text-on-surface m-0">{t.settingsSecDiagrams}</h2>
+        <label class="flex items-center justify-between bg-surface-lowest border border-hairline rounded-lg p-3.5 text-xs cursor-pointer">
+          <span class="text-on-surface font-medium">{t.settingsMermaidLabel}</span>
+          <input
+            type="checkbox"
+            checked={draft.diagrams.mermaid_enabled}
+            onChange={(e) =>
+              setDraft({
+                ...draft,
+                diagrams: {
+                  ...draft.diagrams,
+                  mermaid_enabled: (e.currentTarget as HTMLInputElement).checked,
+                },
+              })
+            }
+          />
+        </label>
+        <label class="flex flex-col gap-1.5 text-xs">
+          <span class="font-mono uppercase text-[11px] text-secondary">
+            {t.settingsPlantUmlLabel}
+          </span>
+          <input
+            class="bg-surface-lowest border border-hairline rounded-md px-3 py-2 font-mono text-xs text-on-surface"
+            placeholder="http://127.0.0.1:8080"
+            value={draft.diagrams.plantuml_renderer_url ?? ""}
+            onInput={(e) =>
+              setDraft({
+                ...draft,
+                diagrams: {
+                  ...draft.diagrams,
+                  plantuml_renderer_url: (e.currentTarget as HTMLInputElement).value,
+                },
+              })
+            }
+          />
+        </label>
+      </section>
+
+      <div class="sticky bottom-4 bg-surface-low border border-hairline rounded-xl px-5 py-3 flex items-center justify-between shadow-lg">
+        <span class="font-mono text-xs text-secondary">
+          {savedFlag ? `✓ ${t.saved}` : ".herbarium/config.yaml"}
+        </span>
+        <button
+          type="submit"
+          disabled={saving}
+          class="px-4 py-2 rounded-md bg-primary text-on-primary text-xs font-medium hover:opacity-90 disabled:opacity-50 cursor-pointer"
+        >
+          {t.saveChanges}
+        </button>
+      </div>
+    </form>
+  );
+}

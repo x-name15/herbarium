@@ -124,6 +124,9 @@ func registerTools(srv *sdkmcp.Server, svc *service.Service) {
 		Name:        "create_page",
 		Description: "Create a new page with mandatory sources. Fails if the slug or any alias already exists.",
 	}, func(_ context.Context, _ *sdkmcp.CallToolRequest, in service.CreatePageInput) (*sdkmcp.CallToolResult, pageWriteOutput, error) {
+		if !svc.Settings().ToolsPolicy.CreatePage {
+			return nil, pageWriteOutput{}, model.NewDomainError("mcp_tool_disabled", model.ErrProjectIsolation, "create_page is disabled in user settings")
+		}
 		page, err := svc.CreatePage(service.ActorAgent, in)
 		if err != nil {
 			return nil, pageWriteOutput{}, err
@@ -140,6 +143,9 @@ func registerTools(srv *sdkmcp.Server, svc *service.Service) {
 		Name:        "update_page",
 		Description: "Update an existing page with mandatory sources. Resets review status to unreviewed.",
 	}, func(_ context.Context, _ *sdkmcp.CallToolRequest, in service.UpdatePageInput) (*sdkmcp.CallToolResult, pageWriteOutput, error) {
+		if !svc.Settings().ToolsPolicy.UpdatePage {
+			return nil, pageWriteOutput{}, model.NewDomainError("mcp_tool_disabled", model.ErrProjectIsolation, "update_page is disabled in user settings")
+		}
 		page, err := svc.UpdatePage(service.ActorAgent, in)
 		if err != nil {
 			return nil, pageWriteOutput{}, err
@@ -156,6 +162,9 @@ func registerTools(srv *sdkmcp.Server, svc *service.Service) {
 		Name:        "link_pages",
 		Description: "Create a directed typed relation between two pages with an explicit reason using an approved vocabulary type.",
 	}, func(_ context.Context, _ *sdkmcp.CallToolRequest, in linkPagesInput) (*sdkmcp.CallToolResult, model.Relation, error) {
+		if !svc.Settings().ToolsPolicy.LinkPages {
+			return nil, model.Relation{}, model.NewDomainError("mcp_tool_disabled", model.ErrProjectIsolation, "link_pages is disabled in user settings")
+		}
 		rel, err := svc.LinkPages(in.SourceSlug, in.TargetSlug, in.Type, in.Reason)
 		return nil, rel, err
 	})
@@ -172,6 +181,9 @@ func registerTools(srv *sdkmcp.Server, svc *service.Service) {
 		Name:        "record_decision",
 		Description: "Record a technical decision on a project's usage link (creating the usage page if needed) with sources.",
 	}, func(_ context.Context, _ *sdkmcp.CallToolRequest, in service.RecordDecisionInput) (*sdkmcp.CallToolResult, recordDecisionOutput, error) {
+		if !svc.Settings().ToolsPolicy.RecordDecision {
+			return nil, recordDecisionOutput{}, model.NewDomainError("mcp_tool_disabled", model.ErrProjectIsolation, "record_decision is disabled in user settings")
+		}
 		usage, err := svc.RecordDecision(service.ActorAgent, in)
 		if err != nil {
 			return nil, recordDecisionOutput{}, err

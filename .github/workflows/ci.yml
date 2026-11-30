@@ -42,3 +42,30 @@ jobs:
           ./bin/herbarium version
           ./bin/herbarium init --garden /tmp/herbarium-ci-garden
           ./bin/herbarium rebuild-index --garden /tmp/herbarium-ci-garden
+
+  verify-frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install desktop frontend dependencies
+        working-directory: desktop/frontend
+        run: npm install
+
+      - name: Typecheck frontend
+        working-directory: desktop/frontend
+        run: npm run typecheck
+
+      - name: Test frontend
+        working-directory: desktop/frontend
+        run: npm run test
+
+      - name: Build frontend
+        working-directory: desktop/frontend
+        run: npm run build

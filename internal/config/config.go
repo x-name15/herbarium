@@ -66,8 +66,23 @@ type DiagramsConfig struct {
 	PlantUMLRendererURL string `yaml:"plantuml_renderer_url,omitempty" json:"plantuml_renderer_url,omitempty"`
 }
 
+// MCPToolsPolicy controls fine-grained mutation permissions for MCP agents.
+type MCPToolsPolicy struct {
+	CreatePage     bool `yaml:"create_page" json:"create_page"`
+	UpdatePage     bool `yaml:"update_page" json:"update_page"`
+	LinkPages      bool `yaml:"link_pages" json:"link_pages"`
+	RecordDecision bool `yaml:"record_decision" json:"record_decision"`
+}
+
+// DesktopConfig controls native desktop window and tray behavior.
+type DesktopConfig struct {
+	MinimizeToTray bool `yaml:"minimize_to_tray" json:"minimize_to_tray"`
+	StartOnLogin   bool `yaml:"start_on_login" json:"start_on_login"`
+}
+
 // UserSettings holds preferences that differ per user and are editable via config.yaml or /api/v1/settings.
 type UserSettings struct {
+	VaultTitle           string           `yaml:"vault_title" json:"vault_title"`
 	UILanguage           UILanguage       `yaml:"ui_language" json:"ui_language"`
 	Theme                UITheme          `yaml:"theme" json:"theme"`
 	VerificationMode     VerificationMode `yaml:"verification_mode" json:"verification_mode"`
@@ -75,6 +90,8 @@ type UserSettings struct {
 	ProjectLevelsEnabled bool             `yaml:"project_levels_enabled" json:"project_levels_enabled"`
 	DefaultSearchLimit   int              `yaml:"default_search_limit" json:"default_search_limit"`
 	Agents               []AgentProfile   `yaml:"agents,omitempty" json:"agents,omitempty"`
+	ToolsPolicy          MCPToolsPolicy   `yaml:"tools_policy" json:"tools_policy"`
+	Desktop              DesktopConfig    `yaml:"desktop" json:"desktop"`
 	Diagrams             DiagramsConfig   `yaml:"diagrams" json:"diagrams"`
 }
 
@@ -130,12 +147,23 @@ func DefaultConfig(gardenDir string) Config {
 		IdleTimeout:     60 * time.Second,
 		ShutdownTimeout: 5 * time.Second,
 		UserSettings: UserSettings{
+			VaultTitle:           "main-garden",
 			UILanguage:           LangEnglish,
 			Theme:                ThemeSystem,
 			VerificationMode:     VerificationManual,
 			ProjectLevelsEnabled: false,
 			DefaultSearchLimit:   20,
 			Agents:               []AgentProfile{},
+			ToolsPolicy: MCPToolsPolicy{
+				CreatePage:     true,
+				UpdatePage:     true,
+				LinkPages:      true,
+				RecordDecision: true,
+			},
+			Desktop: DesktopConfig{
+				MinimizeToTray: true,
+				StartOnLogin:   false,
+			},
 			Diagrams: DiagramsConfig{
 				MermaidEnabled: true,
 			},

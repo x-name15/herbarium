@@ -85,3 +85,23 @@ func TestConfigValidation(t *testing.T) {
 		t.Fatalf("expected ErrValidation for invalid plantuml URL, got %v", err)
 	}
 }
+
+func TestAppConfigSaveAndLoad(t *testing.T) {
+	path := t.TempDir() + "/app.json"
+	want := config.AppConfig{
+		GardenDir:      "/tmp/my-garden",
+		ListenAddr:     "127.0.0.1:4321",
+		MinimizeToTray: true,
+		StartOnLogin:   true,
+	}
+	if err := config.SaveAppConfigTo(path, want); err != nil {
+		t.Fatalf("SaveAppConfigTo failed: %v", err)
+	}
+	got, err := config.LoadAppConfigFrom(path)
+	if err != nil {
+		t.Fatalf("LoadAppConfigFrom failed: %v", err)
+	}
+	if got != want {
+		t.Fatalf("AppConfig mismatch: got %+v, want %+v", got, want)
+	}
+}

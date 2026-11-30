@@ -9,6 +9,9 @@ coverage.txt
 # Frontend dependencies and build artifacts
 web/node_modules/
 web/dist/
+desktop/frontend/node_modules/
+desktop/frontend/dist/
+desktop/build/bin/
 
 # Local development gardens and SQLite files
 tmp-garden/
@@ -22,6 +25,3 @@ tmp-garden/
 Thumbs.db
 .vscode/
 .idea/
-
-#Examples (for now)
-/examples/*

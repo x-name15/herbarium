@@ -12,11 +12,11 @@ For security issues, see [SECURITY.md](SECURITY.md).
 ## Development workflow
 
 1. Fork the repository and clone it locally.
-2. Install Go (1.26+) and Node.js with pnpm for the embedded web interface.
+2. Install Go (1.26+) and Node.js (npm) for the desktop web interface.
 3. Install dependencies:
    ```bash
    go mod download
-   pnpm --dir web install
+   npm --prefix desktop/frontend install
    ```
 4. Create a topic branch from `develop` using `<type>/<kebab-description>`.
 5. Make your changes and read `docs/ARCHITECTURE.md` before adding new packages or dependencies.
@@ -24,9 +24,9 @@ For security issues, see [SECURITY.md](SECURITY.md).
    ```bash
    go vet ./...
    go test -race ./...
-   pnpm --dir web run typecheck
-   pnpm --dir web run test
-   pnpm --dir web run build
+   npm --prefix desktop/frontend run typecheck
+   npm --prefix desktop/frontend run test
+   npm --prefix desktop/frontend run build
    go build ./cmd/herbarium
    ```
 7. Open a Pull Request against `develop`.

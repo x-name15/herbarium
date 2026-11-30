@@ -136,4 +136,26 @@ func TestMCPToolsEndToEnd(t *testing.T) {
 	if !res.IsError {
 		t.Fatal("expected IsError=true when sources are missing")
 	}
+
+	// Disabling create_page in tools_policy must block agent mutations.
+	settings := svc.Settings()
+	settings.ToolsPolicy.CreatePage = false
+	if _, err := svc.UpdateSettings(settings); err != nil {
+		t.Fatalf("UpdateSettings(disable create_page) failed: %v", err)
+	}
+	res, err = session.CallTool(ctx, &sdkmcp.CallToolParams{
+		Name: "create_page",
+		Arguments: map[string]any{
+			"type":    "concept",
+			"title":   "Blocked Concept",
+			"body":    "Should be blocked by tools_policy.",
+			"sources": []map[string]any{{"kind": "agent_knowledge"}},
+		},
+	})
+	if err != nil {
+		t.Fatalf("unexpected protocol error: %v", err)
+	}
+	if !res.IsError {
+		t.Fatal("expected IsError=true when create_page is disabled in tools_policy")
+	}
 }
