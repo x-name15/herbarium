@@ -4,7 +4,7 @@ on:
   workflow_run:
     workflows: ["herbarium Entry Gate"]
     types: [completed]
-    branches: [main]
+    branches: [main, develop]
 
 permissions:
   contents: write
@@ -17,18 +17,36 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
 
-      - name: Extract version and notes from CHANGELOG.md
+      - name: Resolve release metadata from CHANGELOG.md
         id: changelog
+        env:
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          VERSION=$(grep -m1 '^## \[' CHANGELOG.md | sed 's/^## \[\([^]]*\)\].*/\1/')
+          BASE_VERSION=$(grep -m1 '^## \[' CHANGELOG.md | sed 's/^## \[\([^]]*\)\].*/\1/')
           TITLE=$(grep -m1 '^## \[' CHANGELOG.md | sed 's/^## \[[^]]*\] - [0-9-]* — //')
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "title=${TITLE}" >> "$GITHUB_OUTPUT"
+          SHORT_SHA="${HEAD_SHA:0:7}"
 
-          if git rev-parse "v${VERSION}" >/dev/null 2>&1; then
+          if [ "$HEAD_BRANCH" = "develop" ]; then
+            VERSION="${BASE_VERSION}-dev.${SHORT_SHA}"
+            PRERELEASE="true"
+            RELEASE_NAME="v${VERSION} — Pre-release (${TITLE})"
+          else
+            VERSION="${BASE_VERSION}"
+            PRERELEASE="false"
+            RELEASE_NAME="v${VERSION} — ${TITLE}"
+          fi
+
+          TAG="v${VERSION}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "name=${RELEASE_NAME}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=${PRERELEASE}" >> "$GITHUB_OUTPUT"
+
+          if git rev-parse "${TAG}" >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
@@ -46,7 +64,7 @@ jobs:
         if: steps.changelog.outputs.exists == 'false'
         env:
           VERSION: ${{ steps.changelog.outputs.version }}
-          COMMIT: ${{ github.sha }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
         run: |
           mkdir -p dist
           BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -69,6 +87,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.changelog.outputs.tag }}
-          name: "${{ steps.changelog.outputs.tag }} — ${{ steps.changelog.outputs.title }}"
+          name: ${{ steps.changelog.outputs.name }}
           body_path: release_notes.md
+          prerelease: ${{ steps.changelog.outputs.prerelease == 'true' }}
           files: dist/*

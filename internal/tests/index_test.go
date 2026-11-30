@@ -4,14 +4,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/x-name15/herbarium/internal/garden"
 	"github.com/x-name15/herbarium/internal/index"
 	"github.com/x-name15/herbarium/internal/model"
 )
 
 func TestIndexRebuildSearchCheckAndInverseRelations(t *testing.T) {
-	sampleRoot := filepath.Join("..", "..", "examples", "garden")
-	gStore := garden.NewStore(sampleRoot)
+	gStore := seedGardenFixture(t)
 	pages, err := gStore.ListPages("")
 	if err != nil {
 		t.Fatalf("ListPages failed: %v", err)
