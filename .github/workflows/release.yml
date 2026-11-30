@@ -31,6 +31,7 @@ jobs:
         env:
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           BASE_VERSION=$(grep -m1 '^## \[' CHANGELOG.md | sed 's/^## \[\([^]]*\)\].*/\1/')
           TITLE=$(grep -m1 '^## \[' CHANGELOG.md | sed 's/^## \[[^]]*\] - [0-9-]* — //')
@@ -52,7 +53,7 @@ jobs:
           echo "name=${RELEASE_NAME}" >> "$GITHUB_OUTPUT"
           echo "prerelease=${PRERELEASE}" >> "$GITHUB_OUTPUT"
 
-          if git rev-parse "${TAG}" >/dev/null 2>&1; then
+          if gh release view "${TAG}" >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
@@ -140,6 +141,9 @@ jobs:
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+            choco install nsis -y --no-progress
+          }
           if (Test-Path "C:\Program Files (x86)\NSIS") {
             $env:PATH = "C:\Program Files (x86)\NSIS;$env:PATH"
           }
@@ -182,12 +186,15 @@ jobs:
           cp release-bundle/desktop-windows/* dist/
           cp release-bundle/release-notes/release_notes.md release_notes.md
 
-      - name: Create Git tag
+      - name: Create Git tag if missing
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git tag -a "${{ needs.prepare.outputs.tag }}" -m "Release ${{ needs.prepare.outputs.tag }}"
-          git push origin "${{ needs.prepare.outputs.tag }}"
+          TAG="${{ needs.prepare.outputs.tag }}"
+          if ! git rev-parse "${TAG}" >/dev/null 2>&1 && [ -z "$(git ls-remote --tags origin "refs/tags/${TAG}")" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git tag -a "${TAG}" -m "Release ${TAG}"
+            git push origin "${TAG}"
+          fi
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
