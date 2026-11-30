@@ -1,0 +1,372 @@
+// Package api exposes the local HTTP JSON API consumed by Herbarium's web interface.
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/x-name15/herbarium/internal/config"
+	"github.com/x-name15/herbarium/internal/model"
+	"github.com/x-name15/herbarium/internal/service"
+	"github.com/x-name15/herbarium/internal/version"
+)
+
+// NewHandler constructs an http.Handler serving /api/v1/* endpoints backed by svc.
+func NewHandler(svc *service.Service) http.Handler {
+	mux := http.NewServeMux()
+	h := &handler{svc: svc}
+
+	mux.HandleFunc("GET /api/v1/health", h.health)
+	mux.HandleFunc("GET /api/v1/settings", h.getSettings)
+	mux.HandleFunc("PUT /api/v1/settings", h.updateSettings)
+	mux.HandleFunc("GET /api/v1/pages", h.listPages)
+	mux.HandleFunc("POST /api/v1/pages", h.createPage)
+	mux.HandleFunc("GET /api/v1/pages/{slug}", h.getPage)
+	mux.HandleFunc("PATCH /api/v1/pages/{slug}", h.updatePage)
+	mux.HandleFunc("POST /api/v1/pages/{slug}/review", h.reviewPage)
+	mux.HandleFunc("POST /api/v1/relations", h.linkPages)
+	mux.HandleFunc("POST /api/v1/decisions", h.recordDecision)
+
+	mux.HandleFunc("GET /api/v1/projects", h.listProjects)
+	mux.HandleFunc("POST /api/v1/projects/register", h.registerProject)
+	mux.HandleFunc("GET /api/v1/projects/{slug}/context", h.getProjectContext)
+
+	mux.HandleFunc("GET /api/v1/search", h.searchPages)
+
+	mux.HandleFunc("GET /api/v1/vocabulary", h.listVocabulary)
+	mux.HandleFunc("GET /api/v1/vocabulary/proposals", h.listProposals)
+	mux.HandleFunc("POST /api/v1/vocabulary/proposals/{id}/approve", h.approveProposal)
+	mux.HandleFunc("POST /api/v1/vocabulary/proposals/{id}/reject", h.rejectProposal)
+
+	mux.HandleFunc("PUT /api/v1/state/{slug}/level", h.setUnderstandingLevel)
+	mux.HandleFunc("GET /api/v1/state/export", h.exportState)
+
+	mux.HandleFunc("POST /api/v1/index/rebuild", h.rebuildIndex)
+
+	return withLocalCORS(mux)
+}
+
+type handler struct {
+	svc *service.Service
+}
+
+func (h *handler) health(w http.ResponseWriter, _ *http.Request) {
+	cfg := h.svc.Config()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status":                 "ok",
+		"version":                version.Version,
+		"garden_dir":             cfg.GardenDir,
+		"ui_language":            cfg.UILanguage,
+		"theme":                  cfg.Theme,
+		"verification_mode":      cfg.VerificationMode,
+		"project_levels_enabled": cfg.ProjectLevelsEnabled,
+	})
+}
+
+func (h *handler) getSettings(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, h.svc.Settings())
+}
+
+func (h *handler) updateSettings(w http.ResponseWriter, r *http.Request) {
+	var req config.UserSettings
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	updated, err := h.svc.UpdateSettings(req)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, updated)
+}
+
+func (h *handler) listPages(w http.ResponseWriter, r *http.Request) {
+	filterType := model.PageType(strings.TrimSpace(r.URL.Query().Get("type")))
+	if filterType != "" && !filterType.Valid() {
+		writeError(w, model.NewDomainError("invalid_page_type", model.ErrValidation, "unknown page type filter"))
+		return
+	}
+	items, err := h.svc.ListPages(filterType)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"pages": items})
+}
+
+func (h *handler) getPage(w http.ResponseWriter, r *http.Request) {
+	detail, err := h.svc.GetPage(r.PathValue("slug"))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, detail)
+}
+
+func (h *handler) createPage(w http.ResponseWriter, r *http.Request) {
+	var req service.CreatePageInput
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	page, err := h.svc.CreatePage(service.ActorUser, req)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, page)
+}
+
+func (h *handler) updatePage(w http.ResponseWriter, r *http.Request) {
+	var req service.UpdatePageInput
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	req.Slug = r.PathValue("slug")
+	page, err := h.svc.UpdatePage(service.ActorUser, req)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, page)
+}
+
+func (h *handler) reviewPage(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ReviewedBy string `json:"reviewed_by"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	page, err := h.svc.MarkReviewed(r.PathValue("slug"), body.ReviewedBy)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"page":        page,
+		"trust_label": page.TrustLabel(),
+	})
+}
+
+func (h *handler) linkPages(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		SourceSlug string `json:"source_slug"`
+		TargetSlug string `json:"target_slug"`
+		Type       string `json:"type"`
+		Reason     string `json:"reason"`
+	}
+	if err := decodeJSON(r, &body); err != nil {
+		writeError(w, err)
+		return
+	}
+	rel, err := h.svc.LinkPages(body.SourceSlug, body.TargetSlug, body.Type, body.Reason)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, rel)
+}
+
+func (h *handler) recordDecision(w http.ResponseWriter, r *http.Request) {
+	var req service.RecordDecisionInput
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	usage, err := h.svc.RecordDecision(service.ActorUser, req)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, usage)
+}
+
+func (h *handler) listProjects(w http.ResponseWriter, _ *http.Request) {
+	entries, err := h.svc.ListProjects()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"projects": entries})
+}
+
+func (h *handler) registerProject(w http.ResponseWriter, r *http.Request) {
+	var req service.RegisterProjectInput
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	entry, page, err := h.svc.RegisterProject(req)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"entry": entry,
+		"page":  page,
+	})
+}
+
+func (h *handler) getProjectContext(w http.ResponseWriter, r *http.Request) {
+	ctx, err := h.svc.GetProjectContext(r.PathValue("slug"), r.URL.Query().Get("subpath"))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, ctx)
+}
+
+func (h *handler) searchPages(w http.ResponseWriter, r *http.Request) {
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	filterType := model.PageType(strings.TrimSpace(r.URL.Query().Get("type")))
+	currentProject := strings.TrimSpace(r.URL.Query().Get("current_project"))
+	limit := 0
+	if rawLimit := strings.TrimSpace(r.URL.Query().Get("limit")); rawLimit != "" {
+		if parsed, err := strconv.Atoi(rawLimit); err == nil && parsed > 0 {
+			limit = parsed
+		}
+	}
+	results, err := h.svc.SearchPages(q, filterType, currentProject, limit)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"results": results})
+}
+
+func (h *handler) listVocabulary(w http.ResponseWriter, _ *http.Request) {
+	vocab, err := h.svc.ListVocabulary()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, vocab)
+}
+
+func (h *handler) listProposals(w http.ResponseWriter, _ *http.Request) {
+	proposals, err := h.svc.ListProposals()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"proposals": proposals})
+}
+
+func (h *handler) approveProposal(w http.ResponseWriter, r *http.Request) {
+	prop, err := h.svc.ApproveProposal(r.PathValue("id"))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, prop)
+}
+
+func (h *handler) rejectProposal(w http.ResponseWriter, r *http.Request) {
+	prop, err := h.svc.RejectProposal(r.PathValue("id"))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, prop)
+}
+
+func (h *handler) setUnderstandingLevel(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Level model.UnderstandingLevel `json:"level"`
+	}
+	if err := decodeJSON(r, &body); err != nil {
+		writeError(w, err)
+		return
+	}
+	st, err := h.svc.SetUnderstandingLevel(r.PathValue("slug"), body.Level)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
+}
+
+func (h *handler) exportState(w http.ResponseWriter, _ *http.Request) {
+	snapshot, err := h.svc.ExportLearningState()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="herbarium-learning-state.json"`)
+	writeJSON(w, http.StatusOK, snapshot)
+}
+
+func (h *handler) rebuildIndex(w http.ResponseWriter, _ *http.Request) {
+	count, err := h.svc.RebuildIndex()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"indexed_pages": count})
+}
+
+func decodeJSON(r *http.Request, dst any) error {
+	dec := json.NewDecoder(r.Body)
+	if err := dec.Decode(dst); err != nil {
+		return model.NewDomainError("invalid_json", model.ErrInvalidInput, "invalid JSON request body")
+	}
+	return nil
+}
+
+func writeJSON(w http.ResponseWriter, status int, payload any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(payload)
+}
+
+func writeError(w http.ResponseWriter, err error) {
+	status := http.StatusInternalServerError
+	code := "internal_error"
+	msg := err.Error()
+
+	var domErr *model.DomainError
+	if errors.As(err, &domErr) {
+		code = domErr.Code
+		msg = domErr.Message
+	}
+
+	switch {
+	case errors.Is(err, model.ErrNotFound):
+		status = http.StatusNotFound
+	case errors.Is(err, model.ErrDuplicateSlug), errors.Is(err, model.ErrDuplicateAlias):
+		status = http.StatusConflict
+	case errors.Is(err, model.ErrMissingSources), errors.Is(err, model.ErrInvalidRelationType):
+		status = http.StatusUnprocessableEntity
+	case errors.Is(err, model.ErrProjectIsolation):
+		status = http.StatusForbidden
+	case errors.Is(err, model.ErrInvalidInput), errors.Is(err, model.ErrValidation):
+		status = http.StatusBadRequest
+	}
+
+	writeJSON(w, status, map[string]any{
+		"error": map[string]string{
+			"code":    code,
+			"message": msg,
+		},
+	})
+}
+
+func withLocalCORS(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		origin := r.Header.Get("Origin")
+		if strings.HasPrefix(origin, "http://localhost:") || strings.HasPrefix(origin, "http://127.0.0.1:") {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		}
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}

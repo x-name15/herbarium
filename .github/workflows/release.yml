@@ -1,0 +1,74 @@
+name: herbarium Release
+
+on:
+  workflow_run:
+    workflows: ["herbarium Entry Gate"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract version and notes from CHANGELOG.md
+        id: changelog
+        run: |
+          VERSION=$(grep -m1 '^## \[' CHANGELOG.md | sed 's/^## \[\([^]]*\)\].*/\1/')
+          TITLE=$(grep -m1 '^## \[' CHANGELOG.md | sed 's/^## \[[^]]*\] - [0-9-]* — //')
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "title=${TITLE}" >> "$GITHUB_OUTPUT"
+
+          if git rev-parse "v${VERSION}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          awk '/^## \[/{if(found) exit; found=1; next} /^---$/{if(found) exit} found{print}' CHANGELOG.md > release_notes.md
+
+      - name: Set up Go
+        if: steps.changelog.outputs.exists == 'false'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Build cross-platform release binaries
+        if: steps.changelog.outputs.exists == 'false'
+        env:
+          VERSION: ${{ steps.changelog.outputs.version }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          mkdir -p dist
+          BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          LDFLAGS="-s -w -X github.com/x-name15/herbarium/internal/version.Version=${VERSION} -X github.com/x-name15/herbarium/internal/version.Commit=${COMMIT} -X github.com/x-name15/herbarium/internal/version.BuildDate=${BUILD_DATE}"
+          GOOS=linux   GOARCH=amd64 go build -ldflags "${LDFLAGS}" -o "dist/herbarium_${VERSION}_linux_amd64" ./cmd/herbarium
+          GOOS=linux   GOARCH=arm64 go build -ldflags "${LDFLAGS}" -o "dist/herbarium_${VERSION}_linux_arm64" ./cmd/herbarium
+          GOOS=darwin  GOARCH=arm64 go build -ldflags "${LDFLAGS}" -o "dist/herbarium_${VERSION}_darwin_arm64" ./cmd/herbarium
+          GOOS=windows GOARCH=amd64 go build -ldflags "${LDFLAGS}" -o "dist/herbarium_${VERSION}_windows_amd64.exe" ./cmd/herbarium
+
+      - name: Create Git tag
+        if: steps.changelog.outputs.exists == 'false'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -a "${{ steps.changelog.outputs.tag }}" -m "Release ${{ steps.changelog.outputs.tag }}"
+          git push origin "${{ steps.changelog.outputs.tag }}"
+
+      - name: Publish GitHub Release
+        if: steps.changelog.outputs.exists == 'false'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.changelog.outputs.tag }}
+          name: "${{ steps.changelog.outputs.tag }} — ${{ steps.changelog.outputs.title }}"
+          body_path: release_notes.md
+          files: dist/*

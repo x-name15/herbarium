@@ -1,0 +1,44 @@
+name: herbarium Entry Gate
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - "feat/*"
+      - "fix/*"
+      - "refactor/*"
+  pull_request:
+    branches:
+      - main
+      - develop
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Download Go modules
+        run: go mod download
+
+      - name: Vet Go packages
+        run: go vet ./...
+
+      - name: Run Go tests
+        run: go test -race -count=1 ./...
+
+      - name: Build binary
+        run: go build -o bin/herbarium ./cmd/herbarium
+
+      - name: Smoke test binary
+        run: |
+          ./bin/herbarium version
+          ./bin/herbarium init --garden /tmp/herbarium-ci-garden
+          ./bin/herbarium rebuild-index --garden /tmp/herbarium-ci-garden
