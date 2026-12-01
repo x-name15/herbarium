@@ -1,4 +1,4 @@
-//go:build desktop || bindings
+//go:build desktop
 
 package main
 
@@ -6,11 +6,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"os/exec"
 	"runtime"
 	"sync"
 
+	"github.com/getlantern/systray"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/x-name15/herbarium/internal/config"
@@ -30,11 +32,15 @@ type DesktopStatus struct {
 
 // App bridges Wails desktop capabilities with Herbarium's local Go server and MCP endpoint.
 type App struct {
-	mu     sync.Mutex
-	ctx    context.Context
-	appCfg config.AppConfig
-	svc    *service.Service
-	srv    *server.Server
+	mu         sync.Mutex
+	ctx        context.Context
+	appCfg     config.AppConfig
+	svc        *service.Service
+	srv        *server.Server
+	quitting   bool
+	trayOpen   *systray.MenuItem
+	trayStatus *systray.MenuItem
+	trayQuit   *systray.MenuItem
 }
 
 // NewApp loads the OS-level desktop launcher configuration.
@@ -46,6 +52,31 @@ func NewApp() *App {
 	return &App{appCfg: appCfg}
 }
 
+// ListenAddr returns the active localhost bind address.
+func (a *App) ListenAddr() string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.appCfg.ListenAddr == "" {
+		return config.DefaultAppConfig().ListenAddr
+	}
+	return a.appCfg.ListenAddr
+}
+
+// UILanguage returns the active garden's configured interface language.
+func (a *App) UILanguage() config.UILanguage {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.svc != nil {
+		return a.svc.Settings().UILanguage
+	}
+	if a.appCfg.GardenDir != "" {
+		if cfg, err := config.Load(a.appCfg.GardenDir); err == nil {
+			return cfg.UILanguage
+		}
+	}
+	return config.LangEnglish
+}
+
 // MinimizeToTray reports whether closing the window should keep the MCP server running in the tray.
 func (a *App) MinimizeToTray() bool {
 	a.mu.Lock()
@@ -53,15 +84,55 @@ func (a *App) MinimizeToTray() bool {
 	return a.appCfg.MinimizeToTray
 }
 
-// Startup saves the Wails context and starts the local Herbarium server if a garden is already configured.
+// Startup saves the Wails context, launches the system tray icon, and opens any previously configured garden.
 func (a *App) Startup(ctx context.Context) {
 	a.mu.Lock()
 	a.ctx = ctx
 	gardenDir := a.appCfg.GardenDir
 	a.mu.Unlock()
 
+	go a.startTray()
+
 	if gardenDir != "" {
 		_ = a.OpenGarden(gardenDir)
+	}
+}
+
+// BeforeClose hides the window to the system tray when minimize_to_tray is active unless explicitly quitting.
+func (a *App) BeforeClose(ctx context.Context) bool {
+	a.mu.Lock()
+	quitting := a.quitting
+	minimize := a.appCfg.MinimizeToTray
+	a.mu.Unlock()
+
+	if !quitting && minimize {
+		wailsRuntime.WindowHide(ctx)
+		return true
+	}
+	return false
+}
+
+// ShowWindow restores and focuses the Herbarium desktop window from the system tray.
+func (a *App) ShowWindow() {
+	a.mu.Lock()
+	ctx := a.ctx
+	a.mu.Unlock()
+	if ctx != nil {
+		wailsRuntime.WindowShow(ctx)
+		wailsRuntime.WindowUnminimise(ctx)
+	}
+}
+
+// QuitApp exits Herbarium completely, stopping the local MCP server and removing the tray icon.
+func (a *App) QuitApp() {
+	a.mu.Lock()
+	a.quitting = true
+	ctx := a.ctx
+	a.mu.Unlock()
+
+	systray.Quit()
+	if ctx != nil {
+		wailsRuntime.Quit(ctx)
 	}
 }
 
@@ -70,6 +141,7 @@ func (a *App) Shutdown(ctx context.Context) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.stopLocked(ctx)
+	systray.Quit()
 }
 
 // GetStatus returns the active garden path and local API/MCP URLs for the frontend.
@@ -87,17 +159,31 @@ func (a *App) GetStatus() DesktopStatus {
 	}
 }
 
+// UpdateDesktopPrefs persists minimize_to_tray and start_on_login into OS app.json and refreshes tray labels.
+func (a *App) UpdateDesktopPrefs(minimizeToTray, startOnLogin bool) error {
+	a.mu.Lock()
+	a.appCfg.MinimizeToTray = minimizeToTray
+	a.appCfg.StartOnLogin = startOnLogin
+	err := config.SaveAppConfig(a.appCfg)
+	a.mu.Unlock()
+	a.refreshTrayLabels()
+	return err
+}
+
 // SelectGardenDirectory opens a native OS folder picker dialog and returns the selected path.
 func (a *App) SelectGardenDirectory() (string, error) {
-	if a.ctx == nil {
+	a.mu.Lock()
+	ctx := a.ctx
+	a.mu.Unlock()
+	if ctx == nil {
 		return "", errors.New("desktop runtime not initialized")
 	}
-	return wailsRuntime.OpenDirectoryDialog(a.ctx, wailsRuntime.OpenDialogOptions{
+	return wailsRuntime.OpenDirectoryDialog(ctx, wailsRuntime.OpenDialogOptions{
 		Title: "Select Herbarium Garden Folder",
 	})
 }
 
-// OpenGarden initializes or opens a garden directory, restarts the local HTTP/MCP server, and persists app.json.
+// OpenGarden initializes or opens a garden directory, binds the local HTTP/MCP listener synchronously, and persists app.json.
 func (a *App) OpenGarden(gardenDir string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -117,9 +203,15 @@ func (a *App) OpenGarden(gardenDir string) error {
 
 	a.stopLocked(context.Background())
 
+	ln, err := net.Listen("tcp", cfg.ListenAddr)
+	if err != nil {
+		_ = svc.Close()
+		return fmt.Errorf("bind %s: %w", cfg.ListenAddr, err)
+	}
+
 	srv := server.New(cfg, svc, nil)
 	go func() {
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			fmt.Printf("herbarium server stopped: %v\n", err)
 		}
 	}()
@@ -128,7 +220,13 @@ func (a *App) OpenGarden(gardenDir string) error {
 	a.srv = srv
 	a.appCfg.GardenDir = gardenDir
 	a.appCfg.ListenAddr = cfg.ListenAddr
-	return config.SaveAppConfig(a.appCfg)
+	a.appCfg.MinimizeToTray = cfg.Desktop.MinimizeToTray
+	a.appCfg.StartOnLogin = cfg.Desktop.StartOnLogin
+	err = config.SaveAppConfig(a.appCfg)
+	if err == nil {
+		go a.refreshTrayLabels()
+	}
+	return err
 }
 
 // OpenGardenInFileManager opens the active garden folder in the OS file explorer.

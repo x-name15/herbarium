@@ -40,6 +40,7 @@ export function SettingsView({
   const [savedFlag, setSavedFlag] = useState(false);
   const [reindexMsg, setReindexMsg] = useState<string | null>(null);
   const [copiedMcp, setCopiedMcp] = useState(false);
+  const [copiedConfig, setCopiedConfig] = useState(false);
 
   useEffect(() => {
     setDraft(settings);
@@ -67,6 +68,34 @@ export function SettingsView({
     await navigator.clipboard.writeText(mcpUrl);
     setCopiedMcp(true);
     setTimeout(() => setCopiedMcp(false), 1800);
+  }
+
+  async function handleCopyMcpConfig() {
+    const tools = [
+      "get_project_context",
+      "search_pages",
+      "check_pages",
+      "get_page",
+      ...(draft.tools_policy.create_page ? ["create_page"] : []),
+      ...(draft.tools_policy.update_page ? ["update_page"] : []),
+      ...(draft.tools_policy.link_pages ? ["link_pages"] : []),
+      "propose_relation_type",
+      ...(draft.tools_policy.record_decision ? ["record_decision"] : []),
+      "create_requested_note",
+    ];
+    const snippet = JSON.stringify(
+      {
+        herbarium: {
+          serverUrl: mcpUrl,
+          alwaysAllow: tools,
+        },
+      },
+      null,
+      2
+    );
+    await navigator.clipboard.writeText(snippet);
+    setCopiedConfig(true);
+    setTimeout(() => setCopiedConfig(false), 1800);
   }
 
   return (
@@ -156,13 +185,22 @@ export function SettingsView({
             </div>
             <div class="font-mono text-xs text-primary mt-0.5">{mcpUrl}</div>
           </div>
-          <button
-            type="button"
-            onClick={handleCopyMcp}
-            class="px-3 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary cursor-pointer"
-          >
-            {copiedMcp ? t.copied : t.copyMcpUrl}
-          </button>
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={handleCopyMcp}
+              class="px-3 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary cursor-pointer"
+            >
+              {copiedMcp ? t.copied : t.copyMcpUrl}
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyMcpConfig}
+              class="px-3 py-1.5 rounded-md bg-primary-soft border border-primary/30 text-xs text-primary font-medium hover:opacity-90 cursor-pointer"
+            >
+              {copiedConfig ? t.copied : t.copyMcpConfig}
+            </button>
+          </div>
         </div>
 
         <label class="flex items-center justify-between bg-surface-lowest border border-hairline rounded-lg p-3.5 text-xs cursor-pointer">

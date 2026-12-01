@@ -1,4 +1,4 @@
-//go:build desktop || bindings
+//go:build desktop
 
 // Command herbarium-desktop runs Herbarium as a native Wails desktop application with embedded MCP server.
 package main
@@ -20,18 +20,24 @@ func main() {
 	app := NewApp()
 
 	err := wails.Run(&options.App{
-		Title:             "Herbarium",
-		Width:             1360,
-		Height:            880,
-		MinWidth:          1024,
-		MinHeight:         680,
-		HideWindowOnClose: app.MinimizeToTray(),
-		BackgroundColour:  &options.RGBA{R: 17, G: 20, B: 18, A: 255},
+		Title:            "Herbarium",
+		Width:            1360,
+		Height:           880,
+		MinWidth:         1024,
+		MinHeight:        680,
+		BackgroundColour: &options.RGBA{R: 17, G: 20, B: 18, A: 255},
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
-		OnStartup:  app.Startup,
-		OnShutdown: app.Shutdown,
+		SingleInstanceLock: &options.SingleInstanceLock{
+			UniqueId: "com.mrjacket.herbarium.desktop",
+			OnSecondInstanceLaunch: func(_ options.SecondInstanceData) {
+				app.ShowWindow()
+			},
+		},
+		OnStartup:     app.Startup,
+		OnBeforeClose: app.BeforeClose,
+		OnShutdown:    app.Shutdown,
 		Bind: []any{
 			app,
 		},

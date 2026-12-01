@@ -357,10 +357,26 @@ func writeError(w http.ResponseWriter, err error) {
 	})
 }
 
+func isAllowedLocalOrigin(origin string) bool {
+	if origin == "" {
+		return false
+	}
+	return strings.HasPrefix(origin, "http://localhost:") ||
+		strings.HasPrefix(origin, "http://127.0.0.1:") ||
+		origin == "http://localhost" ||
+		origin == "http://127.0.0.1" ||
+		origin == "http://wails.localhost" ||
+		origin == "https://wails.localhost" ||
+		origin == "wails://wails.localhost" ||
+		strings.HasPrefix(origin, "http://wails.localhost:") ||
+		strings.HasPrefix(origin, "https://wails.localhost:") ||
+		strings.HasPrefix(origin, "wails://wails.localhost:")
+}
+
 func withLocalCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
-		if strings.HasPrefix(origin, "http://localhost:") || strings.HasPrefix(origin, "http://127.0.0.1:") {
+		if isAllowedLocalOrigin(origin) {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")

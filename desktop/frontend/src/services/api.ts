@@ -18,6 +18,7 @@ interface IWailsAppBindings {
   SelectGardenDirectory?: () => Promise<string>;
   OpenGarden?: (gardenDir: string) => Promise<void>;
   OpenGardenInFileManager?: () => Promise<void>;
+  UpdateDesktopPrefs?: (minimizeToTray: boolean, startOnLogin: boolean) => Promise<void>;
 }
 
 declare global {
@@ -100,6 +101,22 @@ export async function openGardenInFileManager(): Promise<void> {
   const fn = window.go?.main?.App?.OpenGardenInFileManager;
   if (fn) {
     await fn();
+  }
+}
+
+/**
+ * Syncs desktop tray and login preferences into OS app.json when running in Wails.
+ *
+ * @param minimizeToTray - Keep local MCP server running in the tray on window close.
+ * @param startOnLogin   - Launch Herbarium automatically at OS login.
+ */
+export async function updateDesktopPrefs(
+  minimizeToTray: boolean,
+  startOnLogin: boolean
+): Promise<void> {
+  const fn = window.go?.main?.App?.UpdateDesktopPrefs;
+  if (fn) {
+    await fn(minimizeToTray, startOnLogin);
   }
 }
 
