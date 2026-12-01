@@ -255,13 +255,6 @@ export function SettingsView({
             >
               {copiedConfig ? t.copied : t.copyMcpConfig}
             </button>
-            <button
-              type="button"
-              onClick={() => void handleCopyAgentPrompt()}
-              class="px-3 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary cursor-pointer"
-            >
-              {copiedPrompt ? t.copied : t.copyAgentPrompt}
-            </button>
           </div>
         </div>
 

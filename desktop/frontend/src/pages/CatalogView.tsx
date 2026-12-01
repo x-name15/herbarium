@@ -32,6 +32,18 @@ const LEVEL_FILTERS: EUnderstandingLevel[] = [
   EUnderstandingLevel.Mastered,
 ];
 
+const CATEGORY_ORDER = [
+  "language",
+  "framework",
+  "database",
+  "devops",
+  "library",
+  "tool",
+  "protocol",
+  "cloud",
+  "other",
+];
+
 /**
  * Editorial specimen catalog view modeled on cat_logo_de_tecnolog_as_herbarium_v0.1.0,
  * reused seamlessly for Projects, Technologies, and Concepts in both Light and Dark themes.
@@ -48,7 +60,25 @@ export function CatalogView({
 }: TCatalogViewProps) {
   const [trustFilter, setTrustFilter] = useState<ETrustLabel | "all">("all");
   const [levelFilter, setLevelFilter] = useState<EUnderstandingLevel | "all">("all");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [query, setQuery] = useState("");
+
+  const availableCategories = useMemo(() => {
+    if (pageType !== EPageType.Technology) {
+      return [];
+    }
+    const seen = new Set<string>();
+    for (const p of pages) {
+      seen.add(p.category || "other");
+    }
+    const ordered = CATEGORY_ORDER.filter((c) => seen.has(c));
+    for (const c of seen) {
+      if (!ordered.includes(c)) {
+        ordered.push(c);
+      }
+    }
+    return ordered;
+  }, [pageType, pages]);
 
   const heading =
     pageType === EPageType.Project
@@ -66,15 +96,22 @@ export function CatalogView({
       if (levelFilter !== "all" && p.understanding_level !== levelFilter) {
         return false;
       }
+      if (
+        pageType === EPageType.Technology &&
+        categoryFilter !== "all" &&
+        (p.category || "other") !== categoryFilter
+      ) {
+        return false;
+      }
       if (q) {
-        const hay = [p.title, p.slug, ...(p.aliases ?? [])].join(" ").toLowerCase();
+        const hay = [p.title, p.slug, p.category ?? "", ...(p.aliases ?? [])].join(" ").toLowerCase();
         if (!hay.includes(q)) {
           return false;
         }
       }
       return true;
     });
-  }, [pages, trustFilter, levelFilter, query]);
+  }, [pages, pageType, trustFilter, levelFilter, categoryFilter, query]);
 
   const distribution = useMemo(() => {
     const counts: Record<EUnderstandingLevel, number> = {
@@ -189,6 +226,39 @@ export function CatalogView({
             </button>
           ))}
         </div>
+
+        {pageType === EPageType.Technology && availableCategories.length > 0 && (
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="font-mono text-[10px] uppercase tracking-wider text-secondary mr-1">
+              {t.categoryFilterLabel}:
+            </span>
+            <button
+              type="button"
+              onClick={() => setCategoryFilter("all")}
+              class={`px-2 py-1 rounded text-[11px] font-mono cursor-pointer ${
+                categoryFilter === "all"
+                  ? "bg-primary-soft text-primary border border-primary/30"
+                  : "bg-surface-container text-on-surface-variant"
+              }`}
+            >
+              {t.allFilter}
+            </button>
+            {availableCategories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategoryFilter(cat)}
+                class={`px-2 py-1 rounded text-[11px] font-mono cursor-pointer ${
+                  categoryFilter === cat
+                    ? "bg-primary-soft text-primary border border-primary/30"
+                    : "bg-surface-container text-on-surface-variant hover:bg-surface-high"
+                }`}
+              >
+                {t.categoryName(cat)}
+              </button>
+            ))}
+          </div>
+        )}
       </section>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -206,9 +276,16 @@ export function CatalogView({
               >
                 <div class="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <div class="font-mono text-[11px] text-tertiary">
-                      SPEC. {SPEC_PREFIX[pageType]}-{String(idx + 1).padStart(3, "0")} ·{" "}
-                      <span class="text-secondary">slug: {item.slug}</span>
+                    <div class="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-tertiary">
+                      <span>
+                        SPEC. {SPEC_PREFIX[pageType]}-{String(idx + 1).padStart(3, "0")} ·{" "}
+                        <span class="text-secondary">slug: {item.slug}</span>
+                      </span>
+                      {pageType === EPageType.Technology && item.category && (
+                        <span class="px-1.5 py-0.5 rounded bg-surface-container border border-hairline text-[10px] text-on-surface-variant">
+                          {t.categoryName(item.category)}
+                        </span>
+                      )}
                     </div>
                     <h2 class="font-serif text-2xl text-on-surface mt-0.5 mb-0">{item.title}</h2>
                   </div>

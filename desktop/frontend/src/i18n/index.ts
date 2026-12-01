@@ -78,6 +78,8 @@ export interface ITranslations {
   taxonomicFolio: string;
   trustFilterLabel: string;
   levelFilterLabel: string;
+  categoryFilterLabel: string;
+  categoryName: (cat?: string) => string;
   cognitiveDistribution: string;
   contextProjectLabel: string;
   noneOption: string;
@@ -194,6 +196,22 @@ const EN: ITranslations = {
   taxonomicFolio: "Catalog",
   trustFilterLabel: "Trust",
   levelFilterLabel: "Level",
+  categoryFilterLabel: "Category",
+  categoryName: (cat) => {
+    const map: Record<string, string> = {
+      language: "Languages",
+      framework: "Frameworks",
+      database: "Databases",
+      devops: "DevOps & Infra",
+      library: "Libraries & SDKs",
+      tool: "Tools & CLI",
+      protocol: "Protocols & APIs",
+      cloud: "Cloud & Services",
+      other: "Uncategorized",
+    };
+    const key = (cat || "other").toLowerCase();
+    return map[key] ?? key;
+  },
   cognitiveDistribution: "Understanding Distribution",
   contextProjectLabel: "Context project",
   noneOption: "None",
@@ -320,6 +338,22 @@ const ES: ITranslations = {
   taxonomicFolio: "Catálogo",
   trustFilterLabel: "Confianza",
   levelFilterLabel: "Nivel",
+  categoryFilterLabel: "Categoría",
+  categoryName: (cat) => {
+    const map: Record<string, string> = {
+      language: "Lenguajes",
+      framework: "Frameworks",
+      database: "Bases de datos",
+      devops: "DevOps e Infra",
+      library: "Librerías y SDKs",
+      tool: "Herramientas y CLI",
+      protocol: "Protocolos y APIs",
+      cloud: "Cloud y Servicios",
+      other: "Sin categoría",
+    };
+    const key = (cat || "other").toLowerCase();
+    return map[key] ?? key;
+  },
   cognitiveDistribution: "Distribución de Entendimiento",
   contextProjectLabel: "Proyecto activo",
   noneOption: "Ninguno",

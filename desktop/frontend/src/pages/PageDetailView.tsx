@@ -135,6 +135,11 @@ export function PageDetailView({
             <span class="px-2 py-0.5 rounded bg-primary-soft text-primary uppercase font-medium">
               {t.pageTypeName(page.type)}
             </span>
+            {page.category && (
+              <span class="px-2 py-0.5 rounded bg-surface-container border border-hairline text-on-surface-variant">
+                {t.categoryName(page.category)}
+              </span>
+            )}
             <span class="text-secondary">slug: {page.slug}</span>
           </div>
           <span class="font-mono text-[11px] text-secondary">
@@ -206,25 +211,25 @@ export function PageDetailView({
               {t.sourcesCount(page.sources.length)}
             </span>
           </div>
-          <div class="flex flex-wrap items-center justify-between gap-3 bg-surface-lowest border border-hairline rounded-lg px-3 py-2">
-            <div class="flex flex-wrap items-center gap-3 min-w-0">
+          <div class="flex flex-col gap-2 bg-surface-lowest border border-hairline rounded-lg px-3 py-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <TrustBadge t={t} label={detail.trust_label} sourcesCount={page.sources.length} />
-              <span class="text-xs text-secondary leading-snug">
-                {page.review === EReviewStatus.Reviewed
-                  ? t.trustReviewedHint
-                  : t.trustUnreviewedHint}
-              </span>
+              {page.review !== EReviewStatus.Reviewed && (
+                <button
+                  type="button"
+                  onClick={() => void onMarkReviewed(page.slug)}
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary text-on-primary text-xs font-medium hover:opacity-90 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <span class="material-symbols-outlined text-[14px]">check_circle</span>
+                  <span>{t.markReviewed}</span>
+                </button>
+              )}
             </div>
-            {page.review !== EReviewStatus.Reviewed && (
-              <button
-                type="button"
-                onClick={() => void onMarkReviewed(page.slug)}
-                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary text-on-primary text-xs font-medium hover:opacity-90 cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <span class="material-symbols-outlined text-[14px]">check_circle</span>
-                <span>{t.markReviewed}</span>
-              </button>
-            )}
+            <span class="text-[11px] text-secondary leading-snug">
+              {page.review === EReviewStatus.Reviewed
+                ? t.trustReviewedHint
+                : t.trustUnreviewedHint}
+            </span>
           </div>
         </section>
 
@@ -336,53 +341,57 @@ export function PageDetailView({
         </div>
 
         <aside class="lg:col-span-4 flex flex-col gap-4">
-          {/* Relations Card */}
-          <section class="bg-surface-low border border-hairline rounded-xl p-5">
-            <h3 class="font-serif text-lg text-on-surface mt-0 mb-3">{t.relationsTitle}</h3>
-            {(!page.relations || page.relations.length === 0) &&
-            (!detail.inverse_relations || detail.inverse_relations.length === 0) ? (
-              <p class="text-xs text-secondary m-0">{t.noRelations}</p>
-            ) : (
-              <div class="flex flex-col gap-2.5">
-                {page.relations?.map((rel, idx) => (
-                  <div
-                    key={`out-${idx}`}
-                    class="bg-surface-lowest border border-hairline rounded-lg p-3 text-xs"
-                  >
-                    <div class="font-mono text-[10px] uppercase text-primary mb-1">
-                      {rel.type} · {t.outgoingLabel}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onNavigateSlug(rel.target)}
-                      class="font-mono text-xs text-on-surface hover:text-primary underline cursor-pointer bg-transparent border-0 p-0"
+          {/* Relations Card: always shown for Technologies, or on Projects/Concepts when populated */}
+          {(page.type === EPageType.Technology ||
+            (page.relations && page.relations.length > 0) ||
+            (detail.inverse_relations && detail.inverse_relations.length > 0)) && (
+            <section class="bg-surface-low border border-hairline rounded-xl p-5">
+              <h3 class="font-serif text-lg text-on-surface mt-0 mb-3">{t.relationsTitle}</h3>
+              {(!page.relations || page.relations.length === 0) &&
+              (!detail.inverse_relations || detail.inverse_relations.length === 0) ? (
+                <p class="text-xs text-secondary m-0">{t.noRelations}</p>
+              ) : (
+                <div class="flex flex-col gap-2.5">
+                  {page.relations?.map((rel, idx) => (
+                    <div
+                      key={`out-${idx}`}
+                      class="bg-surface-lowest border border-hairline rounded-lg p-3 text-xs"
                     >
-                      {rel.target}
-                    </button>
-                    <p class="text-on-surface-variant mt-1 mb-0">{rel.reason}</p>
-                  </div>
-                ))}
-                {detail.inverse_relations?.map((inv, idx) => (
-                  <div
-                    key={`in-${idx}`}
-                    class="bg-surface-lowest border border-hairline rounded-lg p-3 text-xs"
-                  >
-                    <div class="font-mono text-[10px] uppercase text-tertiary mb-1">
-                      {inv.inverse_label} · {t.inverseLabel}
+                      <div class="font-mono text-[10px] uppercase text-primary mb-1">
+                        {rel.type} · {t.outgoingLabel}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onNavigateSlug(rel.target)}
+                        class="font-mono text-xs text-on-surface hover:text-primary underline cursor-pointer bg-transparent border-0 p-0"
+                      >
+                        {rel.target}
+                      </button>
+                      <p class="text-on-surface-variant mt-1 mb-0">{rel.reason}</p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onNavigateSlug(inv.source_slug)}
-                      class="font-mono text-xs text-on-surface hover:text-primary underline cursor-pointer bg-transparent border-0 p-0"
+                  ))}
+                  {detail.inverse_relations?.map((inv, idx) => (
+                    <div
+                      key={`in-${idx}`}
+                      class="bg-surface-lowest border border-hairline rounded-lg p-3 text-xs"
                     >
-                      {inv.source_title}
-                    </button>
-                    <p class="text-on-surface-variant mt-1 mb-0">{inv.reason}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+                      <div class="font-mono text-[10px] uppercase text-tertiary mb-1">
+                        {inv.inverse_label} · {t.inverseLabel}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onNavigateSlug(inv.source_slug)}
+                        class="font-mono text-xs text-on-surface hover:text-primary underline cursor-pointer bg-transparent border-0 p-0"
+                      >
+                        {inv.source_title}
+                      </button>
+                      <p class="text-on-surface-variant mt-1 mb-0">{inv.reason}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
 
           {/* Sources Card */}
           <section class="bg-surface-low border border-hairline rounded-xl p-5">

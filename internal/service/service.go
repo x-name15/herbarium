@@ -65,6 +65,7 @@ type CreatePageInput struct {
 	Type       model.PageType       `json:"type" jsonschema:"Page type: project, technology, concept, usage, requested_note, or note."`
 	Slug       string               `json:"slug,omitempty" jsonschema:"Optional canonical kebab-case slug; derived from title if omitted."`
 	Title      string               `json:"title" jsonschema:"Human-readable page title."`
+	Category   string               `json:"category,omitempty" jsonschema:"Optional technology category: language, framework, database, devops, library, tool, protocol, cloud, or other."`
 	Aliases    []string             `json:"aliases,omitempty" jsonschema:"Optional alternative names or abbreviations for deduplication and search."`
 	Body       string               `json:"body" jsonschema:"Concise Markdown content for the page."`
 	Sources    []model.Source       `json:"sources" jsonschema:"Mandatory list of evidence sources backing this page."`
@@ -75,11 +76,12 @@ type CreatePageInput struct {
 
 // UpdatePageInput defines parameters for updating an existing knowledge page.
 type UpdatePageInput struct {
-	Slug    string         `json:"slug"`
-	Title   string         `json:"title,omitempty"`
-	Aliases []string       `json:"aliases,omitempty"`
-	Body    string         `json:"body,omitempty"`
-	Sources []model.Source `json:"sources"`
+	Slug     string         `json:"slug"`
+	Title    string         `json:"title,omitempty"`
+	Category string         `json:"category,omitempty" jsonschema:"Optional technology category: language, framework, database, devops, library, tool, protocol, cloud, or other."`
+	Aliases  []string       `json:"aliases,omitempty"`
+	Body     string         `json:"body,omitempty"`
+	Sources  []model.Source `json:"sources"`
 }
 
 // ProposeRelationInput defines parameters for proposing a new relation vocabulary type.
@@ -586,6 +588,7 @@ func (s *Service) CreatePage(actor ActorKind, req CreatePageInput) (model.Page, 
 		Type:       req.Type,
 		Slug:       slug,
 		Title:      strings.TrimSpace(req.Title),
+		Category:   model.NormalizeSlug(req.Category),
 		Aliases:    cleanAliases,
 		Author:     author,
 		Review:     review,
@@ -642,6 +645,9 @@ func (s *Service) UpdatePage(actor ActorKind, req UpdatePageInput) (model.Page, 
 
 	if strings.TrimSpace(req.Title) != "" {
 		page.Title = strings.TrimSpace(req.Title)
+	}
+	if strings.TrimSpace(req.Category) != "" {
+		page.Category = model.NormalizeSlug(req.Category)
 	}
 	if req.Aliases != nil {
 		cleanAliases := normalizeAliases(req.Aliases, page.Slug)

@@ -41,7 +41,7 @@ For each candidate that passed the curation gate (below):
   - `## Overview` — 1–2 sentences on what the project does and who it serves.
   - `## Architecture & Stack` — concise bullet list of core layers, runtime, storage, and key boundaries.
   - `## Key Conventions` — 2–4 notable design invariants or patterns in this repository.
-- **`technology`:**
+- **`technology`:** Always set `category` (`language`, `framework`, `database`, `devops`, `library`, `tool`, `protocol`, `cloud`, or `other`).
   - `## What it is` — crisp 1–2 sentence definition (project-agnostic).
   - `## Core Capabilities` — 3–5 bullet points with bold lead-ins explaining what problem it solves.
   - `## Trade-offs & Pitfalls` — 2–3 practical caveats or operational constraints to remember.
