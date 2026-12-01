@@ -1,13 +1,17 @@
 package service
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/x-name15/herbarium/internal/agents"
+	"github.com/x-name15/herbarium/internal/config"
 	"github.com/x-name15/herbarium/internal/model"
 )
 
@@ -54,6 +58,93 @@ func (s *Service) emitEvent(kind, slug string) {
 		}
 	}
 	s.eventsMu.Unlock()
+
+	s.dispatchWebhooks(ev)
+}
+
+func (s *Service) syncEventConfig(vaultTitle string, webhooks []config.WebhookConfig) {
+	s.eventsMu.Lock()
+	s.vaultTitle = vaultTitle
+	s.webhooks = append([]config.WebhookConfig(nil), webhooks...)
+	s.eventsMu.Unlock()
+}
+
+func (s *Service) dispatchWebhooks(ev GardenEvent) {
+	s.eventsMu.Lock()
+	webhooks := append([]config.WebhookConfig(nil), s.webhooks...)
+	vaultTitle := s.vaultTitle
+	s.eventsMu.Unlock()
+
+	if len(webhooks) == 0 {
+		return
+	}
+	payload, err := json.Marshal(map[string]any{
+		"event":        ev.Kind,
+		"slug":         ev.Slug,
+		"timestamp":    ev.Timestamp,
+		"garden_title": vaultTitle,
+	})
+	if err != nil {
+		return
+	}
+
+	for _, wh := range webhooks {
+		if !wh.Enabled || !webhookMatchesEvent(wh.Events, ev.Kind) {
+			continue
+		}
+		targetURL := strings.TrimSpace(wh.URL)
+		if targetURL == "" {
+			continue
+		}
+		go func(url string, body []byte) {
+			client := &http.Client{Timeout: 5 * time.Second}
+			resp, err := client.Post(url, "application/json", bytes.NewReader(body))
+			if err == nil && resp != nil && resp.Body != nil {
+				_ = resp.Body.Close()
+			}
+		}(targetURL, payload)
+	}
+}
+
+func webhookMatchesEvent(allowed []string, kind string) bool {
+	if len(allowed) == 0 {
+		return true
+	}
+	for _, ev := range allowed {
+		if strings.EqualFold(strings.TrimSpace(ev), kind) {
+			return true
+		}
+	}
+	return false
+}
+
+// TestWebhook sends a single synchronous webhook_test POST event to verify connectivity (e.g. local n8n).
+func (s *Service) TestWebhook(targetURL string) (int, error) {
+	trimmed := strings.TrimSpace(targetURL)
+	if !strings.HasPrefix(trimmed, "http://") && !strings.HasPrefix(trimmed, "https://") {
+		return 0, model.NewDomainError("invalid_webhook_url", model.ErrValidation, "webhook url must start with http:// or https://")
+	}
+	s.eventsMu.Lock()
+	vaultTitle := s.vaultTitle
+	s.eventsMu.Unlock()
+
+	payload, err := json.Marshal(map[string]any{
+		"event":        "webhook_test",
+		"slug":         "",
+		"timestamp":    time.Now().UTC().Format(time.RFC3339),
+		"garden_title": vaultTitle,
+	})
+	if err != nil {
+		return 0, err
+	}
+
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Post(trimmed, "application/json", bytes.NewReader(payload))
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	return resp.StatusCode, nil
 }
 
 func (s *Service) agentInstructionsPath() string {

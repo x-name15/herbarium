@@ -5,9 +5,9 @@
 | Version | Focus | Status |
 | --- | --- | --- |
 | `0.1.x` | Core garden, SQLite state + FTS5 index, unified rules, 10 MCP tools, HTTP API, Wails desktop app (Light/Dark + tray + NSIS installer) | Released |
-| `0.2.0` | Requested notes UI, offline Mermaid & optional local PlantUML diagram viewers, and agent skill installer | Released |
-| `0.3.0` | Free-form user notes area (`notes/`) | Planned |
-| `0.4.0` | Interactive navigable relationship map filterable by project | Planned |
+| `0.2.x` | Requested notes UI, offline Mermaid & local PlantUML viewers, agent skill installer, Review Queue, Community links, and outbound webhooks | Released |
+| `0.3.0` | Free-form user notes area (`notes/`) and one-click Project Dossier (*Pliego*) Markdown export | Planned |
+| `0.4.0` | Interactive navigable relationship map filterable by project and chronological Project Decision History timeline | Planned |
 | Later | Automated agent verification mode, optional project-level understanding setting, dedicated ticket entity if needed | Deferred |
 
 ---
@@ -19,8 +19,8 @@
 - Git identity normalization and explicit project registration (`internal/registry`).
 - Relation vocabulary (`vocabulary/relations.yaml`) with 7 default directed types, automatic inverse display, and pending proposal workflow (`internal/vocabulary`).
 - Unified business rule layer (`internal/service`) enforcing agent attribution, mandatory sources, slug/alias deduplication, and project isolation.
-- MCP server over HTTP (`internal/mcp`) with all 10 initial tools and a low-token `docs/agents/AGENTS.md` prompt.
-- HTTP JSON API (`internal/api`) and embedded Preact + TypeScript web interface (`web/`).
+- MCP server over HTTP (`internal/mcp`) with all 10 initial tools and embedded `internal/agents/AGENTS.md` prompt.
+- HTTP JSON API (`internal/api`) and Wails v2 native desktop interface (`desktop/frontend/`) with offline fonts/icons, system tray, and NSIS installer.
 
 **Done when:**
 - `go vet ./...`, `go test -race ./...`, and `go build ./cmd/herbarium` pass with zero errors.
@@ -29,33 +29,36 @@
 
 ---
 
-## 0.2.0 — Requested notes and diagrams
+## 0.2.x — Requested notes, offline diagrams, and curation UX
 
-**What gets built:**
-- Requested notes workspace view and creation form in the web UI.
-- In-browser Mermaid diagram renderer.
-- Optional local PlantUML renderer integration configured by the user.
+**What was built:**
+- Requested notes workspace view (`RequestedNotesView`), creation modal, linked entity chips, and `POST /api/v1/requested-notes`.
+- 100% offline Mermaid diagram renderer (`DiagramBlock`) with theme sync, zoom lightbox, and SVG download, plus optional local PlantUML server support.
+- One-click `SKILL.md` installer (UI + `herbarium install-skill` CLI) and automatic `ui_language` alignment for MCP agents.
+- Review Queue (`Por revisar`) with stale specimen (`>90d`) detection, Community feedback links, 1-click Markdown copy, Stable/Pre-release update check, and optional outbound local webhooks (n8n / automation).
 
 **Done when:**
-- A user can request or view a note containing Mermaid blocks rendered locally with no external network calls.
+- A user can request or view a note containing Mermaid blocks rendered locally with no external network calls, review pending/stale entries in one place, and optionally wire local webhooks.
 
 ---
 
-## 0.3.0 — Free user notes
+## 0.3.0 — Free user notes & Project Dossier (*Pliego*)
 
 **What gets built:**
-- Free-form user notes (`notes/`) creation, editing, and optional linking to projects, technologies, and concepts in the web UI.
+- Free-form user notes (`notes/`) creation, inline editing, and optional linking to projects, technologies, and concepts in the UI.
+- One-click **Project Dossier (*Pliego*)** Markdown export combining a project's overview, used technologies, recorded decisions, and diagrams into a single portable document.
 
 **Done when:**
-- User notes are indexed in FTS5, editable in the UI, and stored as plain Markdown with `author: user`.
+- User notes are indexed in FTS5, editable in the UI, and stored as plain Markdown with `author: user`, and any project can be exported as a self-contained Markdown dossier.
 
 ---
 
-## 0.4.0 — Relationship map
+## 0.4.0 — Relationship map & Decision History timeline
 
 **What gets built:**
 - Interactive mycelium relationship graph built from indexed directed relations and usage links.
 - Project filter and visual distinction for pages whose understanding level is not yet `understood` or `mastered`.
+- Chronological **Project Decision History** timeline aggregating `decisions[]` across a project's usage pages (date, ticket, chosen option, rationale, and rejected alternatives).
 
 **Done when:**
-- Users can filter the graph by project, inspect relation reasons on edges, and navigate directly to any node page.
+- Users can filter the graph by project, inspect relation reasons on edges, navigate directly to any node page, and review a project's chronological architecture decision history.

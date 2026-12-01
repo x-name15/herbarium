@@ -4,6 +4,18 @@ All notable changes to Herbarium are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2] - 2026-12-01 — Community links, Review Queue, stale specimen indicator, outbound webhooks, and update channels
+
+### Added
+- **Community** sidebar section with direct **Feedback & Ideas** (GitHub issue template chooser) and **GitHub & Releases** links.
+- **Review Queue (`Por revisar`)** workspace under **Curation** with live pending badge, filters (*All* / *Unreviewed* / *New* / *Stale >90d*), stale specimen age badges, and one-click **Mark reviewed** and understanding progression actions.
+- One-click **Copy Markdown** button on specimen detail headers and **Download SVG** export button on rendered Mermaid diagrams.
+- Optional outbound local **Webhooks** (`webhooks` in `.herbarium/config.yaml`) dispatching live `POST` JSON events to self-hosted n8n workflows or local automation scripts (disabled by default), with a one-click **Test** button (`POST /api/v1/webhooks/test`).
+- **Stable / Pre-release** update channel selector (`desktop.update_channel`) paired with the manual, opt-in **Check for updates** button in **Settings -> Desktop App & MCP Server**.
+- `Esc` keyboard shortcut to dismiss open detail sheets and modals quickly alongside `Ctrl+K`.
+
+---
+
 ## [0.2.1] - 2026-12-01 — Agent support feedback link, PlantUML UX hints, trust bar polish, and Vitest security bump
 
 ### Added

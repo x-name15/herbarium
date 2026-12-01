@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import {
   EPageType,
   EProposalStatus,
+  EReviewStatus,
   EUILanguage,
   EUITheme,
   EUnderstandingLevel,
@@ -41,6 +42,11 @@ import { SearchView } from "./pages/SearchView";
 import { ProposalsView } from "./pages/ProposalsView";
 import { SettingsView } from "./pages/SettingsView";
 import { RequestedNotesView } from "./pages/RequestedNotesView";
+import {
+  daysSinceUpdated,
+  ReviewQueueView,
+  STALE_THRESHOLD_DAYS,
+} from "./pages/ReviewQueueView";
 
 const LS_LANG_KEY = "herbarium:ui_language";
 const LS_THEME_KEY = "herbarium:theme";
@@ -126,6 +132,15 @@ export function App() {
         e.preventDefault();
         setSelectedDetail(null);
         setRoute("search");
+        return;
+      }
+      if (e.key === "Escape") {
+        const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
+        if (tag === "input" || tag === "textarea") {
+          return;
+        }
+        setShowRegisterModal(false);
+        setSelectedDetail(null);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -277,6 +292,12 @@ export function App() {
   const listenAddr = health?.listen_addr ?? "127.0.0.1:4321";
   const mcpUrl = `http://${listenAddr}/mcp`;
   const pendingProposals = proposals.filter((p) => p.status === EProposalStatus.Pending).length;
+  const reviewQueueItems = [...projects, ...technologies, ...concepts, ...requestedNotes].filter(
+    (p) =>
+      p.review !== EReviewStatus.Reviewed ||
+      p.understanding_level === EUnderstandingLevel.New ||
+      daysSinceUpdated(p.updated) >= STALE_THRESHOLD_DAYS
+  );
 
   async function handleCopyMcpUrl() {
     await navigator.clipboard.writeText(mcpUrl);
@@ -298,6 +319,7 @@ export function App() {
             technologies: technologies.length,
             concepts: concepts.length,
             requestedNotes: requestedNotes.length,
+            reviewQueue: reviewQueueItems.length,
             pendingProposals,
           }}
           resolvedTheme={resolvedTheme}
@@ -375,6 +397,20 @@ export function App() {
               await refreshAll();
             }}
           />
+        ) : route === "review-queue" ? (
+          <ReviewQueueView
+            t={t}
+            items={reviewQueueItems}
+            onSelectSlug={(slug) => void openPage(slug)}
+            onMarkReviewed={async (slug) => {
+              await markPageReviewed(slug);
+              await refreshAll();
+            }}
+            onChangeLevel={async (slug, level: EUnderstandingLevel) => {
+              await updateUnderstandingLevel(slug, level);
+              await refreshAll();
+            }}
+          />
         ) : route === "search" ? (
           <SearchView t={t} projects={projects} onSelectSlug={(slug) => void openPage(slug)} />
         ) : route === "proposals" ? (
@@ -398,6 +434,7 @@ export function App() {
               settings={settings}
               gardenDir={health?.garden_dir ?? ""}
               mcpUrl={mcpUrl}
+              currentVersion={health?.version ?? "0.2.2"}
               onSave={handleSaveSettings}
               onGardenChanged={refreshAll}
             />

@@ -16,6 +16,7 @@ Every knowledge page in a Herbarium garden is a UTF-8 Markdown file with YAML fr
     relations.yaml
   .herbarium/
     config.yaml
+    AGENTS.md          # Optional per-garden override of embedded agent instructions
     registry.json
     proposals.json
     state.db
@@ -34,6 +35,7 @@ Every knowledge page in a Herbarium garden is a UTF-8 Markdown file with YAML fr
 type: project | technology | concept | usage | requested_note | note
 slug: mongodb
 title: MongoDB
+category: database # Optional; recommended for technology pages
 aliases: [mongo]
 author: agent | user
 review: unreviewed | reviewed
@@ -91,12 +93,14 @@ repository:
   subpath: ""
 ```
 
-Expected Markdown sections: `## Summary`, `## How it works`, `## Stack`. Decisions are aggregated dynamically from its usage pages.
+Expected Markdown sections: `## Overview`, `## Architecture & Stack`, `## Key Conventions`. Decisions are aggregated dynamically from its usage pages.
 
 ### Technology (`technologies/<slug>.md`) and Concept (`concepts/<slug>.md`)
 
 General knowledge only; never project-specific facts.
-Expected Markdown sections: `## What it is`, `## What it does`, `## How it is generally used`.
+- **Technology (`category`):** optional normalized taxonomy key (`language`, `framework`, `database`, `devops`, `library`, `tool`, `protocol`, `cloud`, or `other`) used for catalog filtering and badges.
+- **Expected Technology sections:** `## What it is`, `## Core Capabilities`, `## Trade-offs & Pitfalls`.
+- **Expected Concept sections:** `## Definition`, `## How It Works`, `## When to Use / Avoid`.
 
 ### Usage (`usages/<project>--<target>.md`)
 

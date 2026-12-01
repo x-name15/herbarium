@@ -129,9 +129,11 @@ type Service struct {
 	reg       *registry.Store
 	state     *state.Store
 	index     *index.Store
-	now       func() time.Time
-	eventsMu  sync.Mutex
-	eventSubs map[chan GardenEvent]struct{}
+	now        func() time.Time
+	eventsMu   sync.Mutex
+	eventSubs  map[chan GardenEvent]struct{}
+	webhooks   []config.WebhookConfig
+	vaultTitle string
 }
 
 // Open initializes all garden stores, rebuilds the derived FTS5 index, and returns a ready Service.
@@ -169,14 +171,16 @@ func Open(cfg config.Config) (*Service, error) {
 	}
 
 	svc := &Service{
-		cfg:       cfg,
-		garden:    gStore,
-		vocab:     vStore,
-		reg:       rStore,
-		state:     stStore,
-		index:     idxStore,
-		now:       func() time.Time { return time.Now().UTC() },
-		eventSubs: make(map[chan GardenEvent]struct{}),
+		cfg:        cfg,
+		garden:     gStore,
+		vocab:      vStore,
+		reg:        rStore,
+		state:      stStore,
+		index:      idxStore,
+		now:        func() time.Time { return time.Now().UTC() },
+		eventSubs:  make(map[chan GardenEvent]struct{}),
+		webhooks:   append([]config.WebhookConfig(nil), cfg.Webhooks...),
+		vaultTitle: cfg.VaultTitle,
 	}
 
 	if _, err := svc.RebuildIndex(); err != nil {
@@ -230,6 +234,7 @@ func (s *Service) UpdateSettings(settings config.UserSettings) (config.UserSetti
 		return config.UserSettings{}, err
 	}
 	s.cfg = updated
+	s.syncEventConfig(s.cfg.VaultTitle, s.cfg.Webhooks)
 	return s.cfg.UserSettings, nil
 }
 

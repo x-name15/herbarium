@@ -6,12 +6,39 @@ import { EPageType, ETrustLabel, EUILanguage, EUnderstandingLevel } from "../mod
 export interface ITranslations {
   workspaceAreas: string;
   curationSection: string;
+  communitySection: string;
+  feedbackIdeas: string;
+  githubRepo: string;
   projects: string;
   technologies: string;
   concepts: string;
   requestedNotes: string;
   notes: string;
   relationProposals: string;
+  reviewQueue: string;
+  reviewQueueSubtitle: string;
+  reviewFilterUnreviewed: string;
+  reviewFilterNew: string;
+  reviewFilterStale: string;
+  staleBadge: (days: number) => string;
+  reviewQueueEmpty: string;
+  copyMarkdownLabel: string;
+  downloadSvgLabel: string;
+  checkUpdatesLabel: string;
+  checkingUpdatesLabel: string;
+  updateChannelLabel: string;
+  channelStable: string;
+  channelPrerelease: string;
+  upToDateLabel: (v: string) => string;
+  updateAvailableLabel: (v: string) => string;
+  openReleaseLabel: string;
+  updatesOfflineLabel: string;
+  webhooksTitle: string;
+  webhooksDesc: string;
+  webhookUrlPlaceholder: string;
+  addWebhookLabel: string;
+  testWebhookLabel: string;
+  removeLabel: string;
   relationshipMap: string;
   searchPlaceholder: string;
   settings: string;
@@ -145,12 +172,39 @@ export interface ITranslations {
 const EN: ITranslations = {
   workspaceAreas: "Workspace",
   curationSection: "Curation",
+  communitySection: "Community",
+  feedbackIdeas: "Feedback & Ideas",
+  githubRepo: "GitHub & Releases",
   projects: "Projects",
   technologies: "Technologies",
   concepts: "Concepts",
   requestedNotes: "Requested notes",
   notes: "Notes",
   relationProposals: "Vocabulary",
+  reviewQueue: "Review Queue",
+  reviewQueueSubtitle: "Agent-written pages waiting for source verification or your first read.",
+  reviewFilterUnreviewed: "Unreviewed",
+  reviewFilterNew: "New (unread)",
+  reviewFilterStale: "Stale (>90d)",
+  staleBadge: (days) => `Stale · ${days}d`,
+  reviewQueueEmpty: "Your herbarium is freshly cured — no pages waiting for review.",
+  copyMarkdownLabel: "Copy Markdown",
+  downloadSvgLabel: "Download SVG",
+  checkUpdatesLabel: "Check for updates",
+  checkingUpdatesLabel: "Checking...",
+  updateChannelLabel: "Channel",
+  channelStable: "Stable",
+  channelPrerelease: "Pre-release",
+  upToDateLabel: (v) => `Up to date (v${v})`,
+  updateAvailableLabel: (v) => `New release available: ${v}`,
+  openReleaseLabel: "Open Release",
+  updatesOfflineLabel: "Offline — unable to reach GitHub",
+  webhooksTitle: "Optional Outbound Webhooks (n8n / Automation)",
+  webhooksDesc: "Send live garden events (POST JSON) to a self-hosted n8n workflow or local script. Disabled by default.",
+  webhookUrlPlaceholder: "http://127.0.0.1:5678/webhook/herbarium",
+  addWebhookLabel: "Add Webhook",
+  testWebhookLabel: "Test",
+  removeLabel: "Remove",
   relationshipMap: "Relationship Map",
   searchPlaceholder: "Search",
   settings: "Settings",
@@ -308,12 +362,39 @@ const EN: ITranslations = {
 const ES: ITranslations = {
   workspaceAreas: "Espacios",
   curationSection: "Curación",
+  communitySection: "Comunidad",
+  feedbackIdeas: "Feedback e Ideas",
+  githubRepo: "GitHub y Releases",
   projects: "Proyectos",
   technologies: "Tecnologías",
   concepts: "Conceptos",
   requestedNotes: "Notas solicitadas",
   notes: "Notas",
   relationProposals: "Vocabulario",
+  reviewQueue: "Por revisar",
+  reviewQueueSubtitle: "Entradas escritas por agentes pendientes de confirmar fuentes o de tu primera lectura.",
+  reviewFilterUnreviewed: "Sin revisar",
+  reviewFilterNew: "Nuevas (sin leer)",
+  reviewFilterStale: "Envejecidas (>90d)",
+  staleBadge: (days) => `Envejecida · ${days}d`,
+  reviewQueueEmpty: "Tu herbario está completamente curado — no hay páginas pendientes.",
+  copyMarkdownLabel: "Copiar Markdown",
+  downloadSvgLabel: "Descargar SVG",
+  checkUpdatesLabel: "Buscar actualizaciones",
+  checkingUpdatesLabel: "Comprobando...",
+  updateChannelLabel: "Canal",
+  channelStable: "Estable",
+  channelPrerelease: "Pre-release",
+  upToDateLabel: (v) => `Al día (v${v})`,
+  updateAvailableLabel: (v) => `Nueva versión disponible: ${v}`,
+  openReleaseLabel: "Ver release",
+  updatesOfflineLabel: "Sin conexión — no se pudo consultar GitHub",
+  webhooksTitle: "Webhooks salientes opcionales (n8n / Automatización)",
+  webhooksDesc: "Envía eventos en vivo del jardín (POST JSON) a tu instancia local de n8n o script propio. Desactivado por defecto.",
+  webhookUrlPlaceholder: "http://127.0.0.1:5678/webhook/herbarium",
+  addWebhookLabel: "Añadir webhook",
+  testWebhookLabel: "Probar",
+  removeLabel: "Quitar",
   relationshipMap: "Mapa de Relaciones",
   searchPlaceholder: "Buscar",
   settings: "Ajustes",

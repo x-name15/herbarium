@@ -12,6 +12,7 @@ type TSidebarProps = {
     technologies: number;
     concepts: number;
     requestedNotes: number;
+    reviewQueue: number;
     pendingProposals: number;
   };
   resolvedTheme: "light" | "dark";
@@ -184,6 +185,22 @@ export function Sidebar({
           <nav class="flex flex-col gap-0.5">
             <button
               type="button"
+              class={navItemClass(route === "review-queue")}
+              onClick={() => onNavigate("review-queue")}
+            >
+              <span class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[16px]">fact_check</span>
+                <span>{t.reviewQueue}</span>
+              </span>
+              {counts.reviewQueue > 0 && (
+                <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-primary-soft text-primary border border-primary/30">
+                  {counts.reviewQueue}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
               class={navItemClass(route === "proposals")}
               onClick={() => onNavigate("proposals")}
             >
@@ -205,6 +222,39 @@ export function Sidebar({
               </span>
               <span class="font-mono text-[10px] px-1.5 rounded bg-surface-container">v0.4</span>
             </div>
+          </nav>
+        </div>
+
+        <div class="mt-2">
+          <div class="px-2 pb-1 text-[10px] font-mono uppercase tracking-wider text-secondary">
+            {t.communitySection}
+          </div>
+          <nav class="flex flex-col gap-0.5">
+            <a
+              href="https://github.com/x-name15/herbarium/issues/new/choose"
+              target="_blank"
+              rel="noreferrer"
+              class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-[13px] text-on-surface-variant hover:bg-surface-high hover:text-on-surface transition-colors no-underline"
+            >
+              <span class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[16px]">forum</span>
+                <span>{t.feedbackIdeas}</span>
+              </span>
+              <span class="material-symbols-outlined text-[13px] text-secondary">open_in_new</span>
+            </a>
+
+            <a
+              href="https://github.com/x-name15/herbarium"
+              target="_blank"
+              rel="noreferrer"
+              class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-[13px] text-on-surface-variant hover:bg-surface-high hover:text-on-surface transition-colors no-underline"
+            >
+              <span class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[16px]">code</span>
+                <span>{t.githubRepo}</span>
+              </span>
+              <span class="material-symbols-outlined text-[13px] text-secondary">open_in_new</span>
+            </a>
           </nav>
         </div>
       </div>

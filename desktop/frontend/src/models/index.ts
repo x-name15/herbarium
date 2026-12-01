@@ -105,6 +105,7 @@ export type TWorkspaceRoute =
   | "technologies"
   | "concepts"
   | "requested-notes"
+  | "review-queue"
   | "search"
   | "proposals"
   | "settings";
@@ -287,6 +288,16 @@ export interface IMCPToolsPolicy {
 export interface IDesktopConfig {
   minimize_to_tray: boolean;
   start_on_login: boolean;
+  update_channel?: "stable" | "prerelease";
+}
+
+/**
+ * Optional outbound HTTP webhook configuration (e.g. self-hosted n8n).
+ */
+export interface IWebhookConfig {
+  url: string;
+  events?: string[];
+  enabled: boolean;
 }
 
 /**
@@ -312,6 +323,7 @@ export interface IUserSettings {
   tools_policy: IMCPToolsPolicy;
   desktop: IDesktopConfig;
   diagrams: IDiagramsConfig;
+  webhooks?: IWebhookConfig[];
 }
 
 /**

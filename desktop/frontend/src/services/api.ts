@@ -271,6 +271,19 @@ export async function createRequestedNote(input: ICreateRequestedNoteInput): Pro
 }
 
 /**
+ * Sends a single `webhook_test` POST payload to verify a local webhook endpoint (e.g. n8n).
+ *
+ * @param url - Target webhook URL.
+ * @returns HTTP status summary.
+ */
+export function testWebhook(url: string): Promise<{ ok: boolean; status_code: number }> {
+  return requestJson<{ ok: boolean; status_code: number }>("/api/v1/webhooks/test", {
+    method: "POST",
+    body: JSON.stringify({ url }),
+  });
+}
+
+/**
  * Fetches persistent user settings from .herbarium/config.yaml.
  *
  * @returns {@link IUserSettings}.

@@ -104,6 +104,14 @@ export function PageDetailView({
 }: TPageDetailViewProps) {
   const { page } = detail;
   const [copiedSourceIdx, setCopiedSourceIdx] = useState<number | null>(null);
+  const [copiedMarkdown, setCopiedMarkdown] = useState(false);
+
+  async function handleCopyMarkdown() {
+    const md = `# ${page.title}\n\n${page.body}\n`;
+    await navigator.clipboard.writeText(md);
+    setCopiedMarkdown(true);
+    setTimeout(() => setCopiedMarkdown(false), 1800);
+  }
   const showLevelAxis =
     page.type === EPageType.Technology ||
     page.type === EPageType.Concept ||
@@ -129,9 +137,21 @@ export function PageDetailView({
           <span>{t.backToCatalog}</span>
         </button>
 
-        <span class="font-mono text-xs text-secondary">
-          {t.pageTypeName(page.type)} / {page.slug}.md
-        </span>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleCopyMarkdown()}
+            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary cursor-pointer"
+          >
+            <span class="material-symbols-outlined text-[14px]">
+              {copiedMarkdown ? "check" : "content_copy"}
+            </span>
+            <span>{copiedMarkdown ? t.copied : t.copyMarkdownLabel}</span>
+          </button>
+          <span class="font-mono text-xs text-secondary">
+            {t.pageTypeName(page.type)} / {page.slug}.md
+          </span>
+        </div>
       </div>
 
       {/* Specimen Header */}

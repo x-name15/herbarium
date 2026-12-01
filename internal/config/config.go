@@ -74,10 +74,18 @@ type MCPToolsPolicy struct {
 	RecordDecision bool `yaml:"record_decision" json:"record_decision"`
 }
 
-// DesktopConfig controls native desktop window and tray behavior.
+// DesktopConfig controls native desktop window, tray, and release-channel behavior.
 type DesktopConfig struct {
-	MinimizeToTray bool `yaml:"minimize_to_tray" json:"minimize_to_tray"`
-	StartOnLogin   bool `yaml:"start_on_login" json:"start_on_login"`
+	MinimizeToTray bool   `yaml:"minimize_to_tray" json:"minimize_to_tray"`
+	StartOnLogin   bool   `yaml:"start_on_login" json:"start_on_login"`
+	UpdateChannel  string `yaml:"update_channel,omitempty" json:"update_channel,omitempty"`
+}
+
+// WebhookConfig defines an optional outbound HTTP webhook for external automations (e.g. self-hosted n8n).
+type WebhookConfig struct {
+	URL     string   `yaml:"url" json:"url"`
+	Events  []string `yaml:"events,omitempty" json:"events,omitempty"`
+	Enabled bool     `yaml:"enabled" json:"enabled"`
 }
 
 // UserSettings holds preferences that differ per user and are editable via config.yaml or /api/v1/settings.
@@ -93,6 +101,7 @@ type UserSettings struct {
 	ToolsPolicy          MCPToolsPolicy   `yaml:"tools_policy" json:"tools_policy"`
 	Desktop              DesktopConfig    `yaml:"desktop" json:"desktop"`
 	Diagrams             DiagramsConfig   `yaml:"diagrams" json:"diagrams"`
+	Webhooks             []WebhookConfig  `yaml:"webhooks,omitempty" json:"webhooks,omitempty"`
 }
 
 // Validate checks that all user settings have valid values and formats.
@@ -121,6 +130,19 @@ func (u UserSettings) Validate() error {
 		parsed, err := url.ParseRequestURI(rawURL)
 		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
 			return model.NewDomainError("invalid_config", model.ErrValidation, "diagrams.plantuml_renderer_url must be a valid http(s) URL")
+		}
+	}
+	if ch := strings.TrimSpace(u.Desktop.UpdateChannel); ch != "" && ch != "stable" && ch != "prerelease" {
+		return model.NewDomainError("invalid_config", model.ErrValidation, fmt.Sprintf("unsupported desktop.update_channel %q (expected stable or prerelease)", ch))
+	}
+	for i, wh := range u.Webhooks {
+		raw := strings.TrimSpace(wh.URL)
+		if raw == "" {
+			return model.NewDomainError("invalid_config", model.ErrValidation, fmt.Sprintf("webhooks[%d].url is required", i))
+		}
+		parsed, err := url.ParseRequestURI(raw)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+			return model.NewDomainError("invalid_config", model.ErrValidation, fmt.Sprintf("webhooks[%d].url must be a valid http(s) URL", i))
 		}
 	}
 	return nil
@@ -163,10 +185,12 @@ func DefaultConfig(gardenDir string) Config {
 			Desktop: DesktopConfig{
 				MinimizeToTray: true,
 				StartOnLogin:   false,
+				UpdateChannel:  "stable",
 			},
 			Diagrams: DiagramsConfig{
 				MermaidEnabled: true,
 			},
+			Webhooks: []WebhookConfig{},
 		},
 	}
 }

@@ -28,6 +28,7 @@ func NewHandler(svc *service.Service) http.Handler {
 	mux.HandleFunc("DELETE /api/v1/agents/instructions", h.resetAgentInstructions)
 	mux.HandleFunc("GET /api/v1/agents/skill", h.agentSkill)
 	mux.HandleFunc("POST /api/v1/agents/skill/install", h.installAgentSkill)
+	mux.HandleFunc("POST /api/v1/webhooks/test", h.testWebhook)
 	mux.HandleFunc("GET /api/v1/settings", h.getSettings)
 	mux.HandleFunc("PUT /api/v1/settings", h.updateSettings)
 	mux.HandleFunc("GET /api/v1/pages", h.listPages)
@@ -186,6 +187,25 @@ func (h *handler) installAgentSkill(w http.ResponseWriter, r *http.Request) {
 		"target":         installed.ID,
 		"label":          installed.Label,
 		"installed_path": installed.Path,
+	})
+}
+
+func (h *handler) testWebhook(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		URL string `json:"url"`
+	}
+	if err := decodeJSON(r, &body); err != nil {
+		writeError(w, err)
+		return
+	}
+	statusCode, err := h.svc.TestWebhook(body.URL)
+	if err != nil {
+		writeError(w, model.NewDomainError("webhook_test_failed", model.ErrValidation, err.Error()))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":          statusCode >= 200 && statusCode < 300,
+		"status_code": statusCode,
 	})
 }
 
