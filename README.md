@@ -57,8 +57,25 @@ Available endpoints when running:
 
 ### Connecting an AI coding agent
 
-1. Point your MCP-compatible coding agent to `http://127.0.0.1:4321/mcp`.
-2. Copy the low-token agent protocol from [`docs/agents/AGENTS.md`](docs/agents/AGENTS.md) into your agent's instructions.
+Herbarium uses **Streamable HTTP MCP** (configured by URL, not `command`/`args`). Keep Herbarium Desktop or `herbarium serve` running, then add it to your client's `mcpServers`:
+
+```json
+{
+  "mcpServers": {
+    "herbarium": {
+      "serverUrl": "http://127.0.0.1:4321/mcp",
+      "alwaysAllow": [
+        "get_project_context",
+        "search_pages",
+        "check_pages",
+        "get_page"
+      ]
+    }
+  }
+}
+```
+
+See [`docs/agents/MCP-SETUP.md`](docs/agents/MCP-SETUP.md) for Antigravity, Cursor, Windsurf, VS Code, and Claude Code examples, and copy [`docs/agents/AGENTS.md`](docs/agents/AGENTS.md) into your agent instructions.
 
 ---
 
@@ -129,6 +146,7 @@ herbarium/
 - [Engineering Log](docs/LOG.md) — key technical decisions and trade-offs
 - [Page Formats Specification](docs/spec/page-formats.md) — frontmatter schemas and trust labels
 - [MCP Tools Specification](docs/spec/mcp-tools.md) — all 10 initial MCP tools
+- [MCP Setup Guide](docs/agents/MCP-SETUP.md) — client configuration snippets (Antigravity, Cursor, Windsurf, VS Code, Claude Code)
 - [Agent Instructions](docs/agents/AGENTS.md) — low-token 4-step agent protocol
 - [Changelog](CHANGELOG.md) — release history
 - [Contributing](.github/CONTRIBUTING.md)

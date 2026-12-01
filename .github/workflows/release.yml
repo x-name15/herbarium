@@ -36,9 +36,10 @@ jobs:
           BASE_VERSION=$(grep -m1 '^## \[' CHANGELOG.md | sed 's/^## \[\([^]]*\)\].*/\1/')
           TITLE=$(grep -m1 '^## \[' CHANGELOG.md | sed 's/^## \[[^]]*\] - [0-9-]* — //')
           SHORT_SHA="${HEAD_SHA:0:7}"
+          BUILD_DATE_TAG=$(date -u +%Y%m%d)
 
           if [ "$HEAD_BRANCH" = "develop" ]; then
-            VERSION="${BASE_VERSION}-dev.${SHORT_SHA}"
+            VERSION="${BASE_VERSION}-pre.${BUILD_DATE_TAG}.${SHORT_SHA}"
             PRERELEASE="true"
             RELEASE_NAME="v${VERSION} — Pre-release (${TITLE})"
           else
@@ -149,12 +150,18 @@ jobs:
           }
           wails build -s -tags desktop -nsis
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem -Path build/bin
           New-Item -ItemType Directory -Force -Path ../dist-desktop | Out-Null
-          Get-ChildItem -Path build/bin -Filter "*-installer.exe" | ForEach-Object {
-            Copy-Item $_.FullName "../dist-desktop/herbarium_${env:VERSION}_windows_amd64_installer.exe"
+          $installers = Get-ChildItem -Path build/bin -Filter "*-installer.exe"
+          if (-not $installers) {
+            Write-Error "NSIS installer was not generated in desktop/build/bin"
+            exit 1
+          }
+          $installers | ForEach-Object {
+            Copy-Item $_.FullName "../dist-desktop/herbarium-installer_${env:VERSION}_windows_amd64.exe"
           }
           if (Test-Path "build/bin/herbarium-desktop.exe") {
-            Copy-Item "build/bin/herbarium-desktop.exe" "../dist-desktop/herbarium-desktop_${env:VERSION}_windows_amd64.exe"
+            Copy-Item "build/bin/herbarium-desktop.exe" "../dist-desktop/herbarium-portable_${env:VERSION}_windows_amd64.exe"
           }
 
       - name: Upload Windows desktop artifacts

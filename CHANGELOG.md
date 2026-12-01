@@ -4,6 +4,23 @@ All notable changes to Herbarium are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-01 — Botanical app icon, Windows installer naming, and MCP setup guide
+
+### Added
+- Official Herbarium botanical application icon (`desktop/build/appicon.png`) and web favicon (`desktop/frontend/public/favicon.png`).
+- Dedicated MCP client setup guide in `docs/agents/MCP-SETUP.md` with copy-pasteable Streamable HTTP configurations for Antigravity, Cursor, Windsurf, VS Code, and Claude Code.
+
+### Changed
+- Renamed Windows desktop release assets to `herbarium-installer_<version>_windows_amd64.exe` and `herbarium-portable_<version>_windows_amd64.exe` to clearly distinguish the NSIS installer from the standalone portable binary.
+- Updated `develop` pre-release tags to include the UTC build date (`v<version>-pre.<YYYYMMDD>.<short-sha>`).
+- Renamed the sidebar relation proposals entry to `Vocabulary` / `Vocabulario` while keeping the pending proposals badge.
+
+### Fixed
+- Built `desktop/frontend` prior to `wails build` and installed NSIS on the Windows release runner so both the NSIS installer and portable binary are packaged reliably.
+- Ignored `.vite/` development cache directories in `.gitignore`.
+
+---
+
 ## [0.1.0] - 2026-11-30 — Core knowledge garden, MCP server, HTTP API, and Wails desktop app
 
 ### Added
