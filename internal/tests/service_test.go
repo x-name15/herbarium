@@ -317,4 +317,11 @@ func TestSpanishLocalizedUsageAndProjectContextLanguage(t *testing.T) {
 	if err != nil || ctx.UILanguage != config.LangSpanish {
 		t.Fatalf("expected ui_language=es in ProjectContext, got %+v err=%v", ctx, err)
 	}
+
+	if err := svc.DeletePage("go"); err != nil {
+		t.Fatalf("DeletePage failed: %v", err)
+	}
+	if _, err := svc.GetPage("go"); err == nil {
+		t.Fatal("expected deleted page to return not found")
+	}
 }

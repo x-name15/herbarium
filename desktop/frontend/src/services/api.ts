@@ -328,6 +328,17 @@ export function fetchPageDetail(slug: string): Promise<IPageDetail> {
 }
 
 /**
+ * Deletes a page's Markdown file and index entries permanently.
+ *
+ * @param slug - Canonical page slug.
+ */
+export async function deletePage(slug: string): Promise<void> {
+  await requestJson(`/api/v1/pages/${encodeURIComponent(slug)}`, {
+    method: "DELETE",
+  });
+}
+
+/**
  * Queries the SQLite FTS5 index with optional type filter and active project precedent labeling.
  *
  * @param query          - Full-text or alias search query.

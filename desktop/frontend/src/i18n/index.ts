@@ -38,7 +38,10 @@ export interface ITranslations {
   webhookUrlPlaceholder: string;
   addWebhookLabel: string;
   testWebhookLabel: string;
+  webhookAllEvents: string;
   removeLabel: string;
+  deletePageLabel: string;
+  confirmDeleteLabel: string;
   relationshipMap: string;
   searchPlaceholder: string;
   settings: string;
@@ -141,6 +144,8 @@ export interface ITranslations {
   settingsProjectLevelsTitle: string;
   settingsProjectLevelsDesc: string;
   settingsSecDiagrams: string;
+  settingsSecWebhooks: string;
+  settingsSecUpdates: string;
   settingsMermaidLabel: string;
   settingsPlantUmlLabel: string;
   settingsPlantUmlHint: string;
@@ -204,7 +209,10 @@ const EN: ITranslations = {
   webhookUrlPlaceholder: "http://127.0.0.1:5678/webhook/herbarium",
   addWebhookLabel: "Add Webhook",
   testWebhookLabel: "Test",
+  webhookAllEvents: "All events",
   removeLabel: "Remove",
+  deletePageLabel: "Delete",
+  confirmDeleteLabel: "Confirm delete?",
   relationshipMap: "Relationship Map",
   searchPlaceholder: "Search",
   settings: "Settings",
@@ -321,6 +329,8 @@ const EN: ITranslations = {
   settingsProjectLevelsTitle: "Enable understanding levels on Projects",
   settingsProjectLevelsDesc: "Tracks new / seen / understood / mastered on project pages too.",
   settingsSecDiagrams: "6. Diagrams",
+  settingsSecWebhooks: "7. Webhooks & Automation",
+  settingsSecUpdates: "8. Updates & About",
   settingsMermaidLabel: "Enable local offline Mermaid rendering",
   settingsPlantUmlLabel: "Optional Local PlantUML Renderer URL",
   settingsPlantUmlHint: "PlantUML requires a JVM/Graphviz runtime, so Herbarium renders ```plantuml blocks via any local PlantUML server (e.g. docker run -p 8080:8080 plantuml/plantuml-server:jetty) without bloating the desktop binary.",
@@ -394,7 +404,10 @@ const ES: ITranslations = {
   webhookUrlPlaceholder: "http://127.0.0.1:5678/webhook/herbarium",
   addWebhookLabel: "Añadir webhook",
   testWebhookLabel: "Probar",
+  webhookAllEvents: "Todos los eventos",
   removeLabel: "Quitar",
+  deletePageLabel: "Eliminar",
+  confirmDeleteLabel: "¿Confirmar?",
   relationshipMap: "Mapa de Relaciones",
   searchPlaceholder: "Buscar",
   settings: "Ajustes",
@@ -511,6 +524,8 @@ const ES: ITranslations = {
   settingsProjectLevelsTitle: "Activar niveles de entendimiento en Proyectos",
   settingsProjectLevelsDesc: "Registra nuevo / visto / entendido / dominado también en páginas de proyectos.",
   settingsSecDiagrams: "6. Diagramas",
+  settingsSecWebhooks: "7. Webhooks y Automatización",
+  settingsSecUpdates: "8. Actualizaciones y Acerca de",
   settingsMermaidLabel: "Activar renderizado local offline de Mermaid",
   settingsPlantUmlLabel: "URL opcional de renderizador local de PlantUML",
   settingsPlantUmlHint: "PlantUML requiere JVM/Graphviz, por lo que Herbarium renderiza bloques ```plantuml contra tu servidor PlantUML local (ej. docker run -p 8080:8080 plantuml/plantuml-server:jetty) sin engordar el binario.",

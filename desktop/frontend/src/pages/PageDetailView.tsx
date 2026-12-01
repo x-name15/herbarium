@@ -22,6 +22,7 @@ type TPageDetailViewProps = {
   onNavigateSlug: (slug: string) => void;
   onMarkReviewed: (slug: string) => Promise<void>;
   onChangeLevel: (slug: string, level: EUnderstandingLevel) => Promise<void>;
+  onDeletePage?: (slug: string) => Promise<void>;
 };
 
 const STAGES: EUnderstandingLevel[] = [
@@ -101,10 +102,12 @@ export function PageDetailView({
   onNavigateSlug,
   onMarkReviewed,
   onChangeLevel,
+  onDeletePage,
 }: TPageDetailViewProps) {
   const { page } = detail;
   const [copiedSourceIdx, setCopiedSourceIdx] = useState<number | null>(null);
   const [copiedMarkdown, setCopiedMarkdown] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   async function handleCopyMarkdown() {
     const md = `# ${page.title}\n\n${page.body}\n`;
@@ -148,6 +151,27 @@ export function PageDetailView({
             </span>
             <span>{copiedMarkdown ? t.copied : t.copyMarkdownLabel}</span>
           </button>
+          {onDeletePage && (
+            <button
+              type="button"
+              onClick={() => {
+                if (!confirmDelete) {
+                  setConfirmDelete(true);
+                  setTimeout(() => setConfirmDelete(false), 4000);
+                  return;
+                }
+                void onDeletePage(page.slug);
+              }}
+              class={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border text-xs cursor-pointer transition-colors ${
+                confirmDelete
+                  ? "bg-error-soft border-error/50 text-error font-medium"
+                  : "bg-surface-container border-hairline text-secondary hover:text-error hover:border-error/40"
+              }`}
+            >
+              <span class="material-symbols-outlined text-[14px]">delete</span>
+              <span>{confirmDelete ? t.confirmDeleteLabel : t.deletePageLabel}</span>
+            </button>
+          )}
           <span class="font-mono text-xs text-secondary">
             {t.pageTypeName(page.type)} / {page.slug}.md
           </span>
