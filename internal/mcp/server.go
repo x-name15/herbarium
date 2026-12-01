@@ -7,13 +7,12 @@ import (
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/x-name15/herbarium/internal/agents"
 	"github.com/x-name15/herbarium/internal/index"
 	"github.com/x-name15/herbarium/internal/model"
 	"github.com/x-name15/herbarium/internal/service"
 	"github.com/x-name15/herbarium/internal/version"
 )
-
-const serverInstructions = "Herbarium is a local learning notebook for the human developer. Follow a low-token workflow: call get_project_context once per ticket, batch candidate names into one check_pages call, never rewrite existing pages, and call record_decision only for real technical choices with concrete sources."
 
 // NewServer constructs an MCP server wired to Herbarium's unified service layer.
 func NewServer(svc *service.Service) *sdkmcp.Server {
@@ -23,7 +22,7 @@ func NewServer(svc *service.Service) *sdkmcp.Server {
 			Version: version.Version,
 		},
 		&sdkmcp.ServerOptions{
-			Instructions: serverInstructions,
+			Instructions: agents.Instructions(),
 		},
 	)
 	registerTools(srv, svc)

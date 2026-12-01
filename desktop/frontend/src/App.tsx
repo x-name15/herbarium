@@ -39,6 +39,33 @@ import { SearchView } from "./pages/SearchView";
 import { ProposalsView } from "./pages/ProposalsView";
 import { SettingsView } from "./pages/SettingsView";
 
+const LS_LANG_KEY = "herbarium:ui_language";
+const LS_THEME_KEY = "herbarium:theme";
+
+function loadCachedLanguage(): EUILanguage {
+  try {
+    const v = localStorage.getItem(LS_LANG_KEY);
+    if (v === EUILanguage.Spanish || v === EUILanguage.English) {
+      return v;
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+  return EUILanguage.English;
+}
+
+function loadCachedTheme(): EUITheme {
+  try {
+    const v = localStorage.getItem(LS_THEME_KEY);
+    if (v === EUITheme.Light || v === EUITheme.Dark || v === EUITheme.System) {
+      return v;
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+  return EUITheme.System;
+}
+
 function resolveTheme(theme: EUITheme): "light" | "dark" {
   if (theme === EUITheme.Light || theme === EUITheme.Dark) {
     return theme;
@@ -59,8 +86,8 @@ export function App() {
   const [route, setRoute] = useState<TWorkspaceRoute>("projects");
   const [health, setHealth] = useState<IHealthResponse | null>(null);
   const [settings, setSettings] = useState<IUserSettings | null>(null);
-  const [language, setLanguage] = useState<EUILanguage>(EUILanguage.English);
-  const [theme, setTheme] = useState<EUITheme>(EUITheme.System);
+  const [language, setLanguage] = useState<EUILanguage>(loadCachedLanguage);
+  const [theme, setTheme] = useState<EUITheme>(loadCachedTheme);
 
   const [projects, setProjects] = useState<IPageSummary[]>([]);
   const [technologies, setTechnologies] = useState<IPageSummary[]>([]);
@@ -104,6 +131,11 @@ export function App() {
       const desktopStatus = await fetchDesktopStatus();
       if (desktopStatus && !desktopStatus.has_garden) {
         setRoute("onboarding");
+        setBooting(false);
+        return;
+      }
+      if (desktopStatus && desktopStatus.has_garden && !desktopStatus.ready) {
+        setTimeout(() => void refreshAll(), 200);
         return;
       }
 
@@ -121,14 +153,20 @@ export function App() {
       setSettings(s);
       setLanguage(s.ui_language);
       setTheme(s.theme);
+      try {
+        localStorage.setItem(LS_LANG_KEY, s.ui_language);
+        localStorage.setItem(LS_THEME_KEY, s.theme);
+      } catch {
+        // Ignore storage errors.
+      }
       setProjects(prj);
       setTechnologies(tech);
       setConcepts(cpt);
       setProposals(propsList);
       setVocabulary(vocab);
+      setBooting(false);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Unable to connect to Herbarium backend");
-    } finally {
       setBooting(false);
     }
   }
@@ -153,6 +191,12 @@ export function App() {
     setSettings(saved);
     setLanguage(saved.ui_language);
     setTheme(saved.theme);
+    try {
+      localStorage.setItem(LS_LANG_KEY, saved.ui_language);
+      localStorage.setItem(LS_THEME_KEY, saved.theme);
+    } catch {
+      // Ignore storage errors.
+    }
   }
 
   async function handleQuickThemeToggle(nextTheme: EUITheme) {
@@ -231,7 +275,7 @@ export function App() {
           <div class="min-h-screen flex flex-col items-center justify-center gap-3 text-secondary">
             <span class="material-symbols-outlined text-primary text-[32px] animate-pulse">eco</span>
             <div class="font-serif text-2xl text-on-surface">Herbarium</div>
-            <div class="font-mono text-xs">Starting local garden & MCP server...</div>
+            <div class="font-mono text-xs">{t.startingMessage}</div>
           </div>
         ) : route === "onboarding" ? (
           <OnboardingView
@@ -289,6 +333,7 @@ export function App() {
               gardenDir={health?.garden_dir ?? ""}
               mcpUrl={mcpUrl}
               onSave={handleSaveSettings}
+              onGardenChanged={refreshAll}
             />
           ) : (
             <div class="max-w-xl mx-auto px-6 py-12 text-center flex flex-col items-center gap-3">

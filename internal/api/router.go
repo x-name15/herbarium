@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/x-name15/herbarium/internal/agents"
 	"github.com/x-name15/herbarium/internal/config"
 	"github.com/x-name15/herbarium/internal/model"
 	"github.com/x-name15/herbarium/internal/service"
@@ -20,6 +21,7 @@ func NewHandler(svc *service.Service) http.Handler {
 	h := &handler{svc: svc}
 
 	mux.HandleFunc("GET /api/v1/health", h.health)
+	mux.HandleFunc("GET /api/v1/agents/instructions", h.agentInstructions)
 	mux.HandleFunc("GET /api/v1/settings", h.getSettings)
 	mux.HandleFunc("PUT /api/v1/settings", h.updateSettings)
 	mux.HandleFunc("GET /api/v1/pages", h.listPages)
@@ -65,6 +67,12 @@ func (h *handler) health(w http.ResponseWriter, _ *http.Request) {
 		"theme":                  cfg.Theme,
 		"verification_mode":      cfg.VerificationMode,
 		"project_levels_enabled": cfg.ProjectLevelsEnabled,
+	})
+}
+
+func (h *handler) agentInstructions(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]string{
+		"instructions": agents.Instructions(),
 	})
 }
 

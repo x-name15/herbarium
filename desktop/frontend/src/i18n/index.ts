@@ -43,6 +43,7 @@ export interface ITranslations {
   saved: string;
   copyMcpUrl: string;
   copyMcpConfig: string;
+  copyAgentPrompt: string;
   copied: string;
   onboardingWelcome: string;
   onboardingSubtitle: string;
@@ -88,6 +89,8 @@ export interface ITranslations {
   settingsMinimizeTrayDesc: string;
   settingsSecGardenData: string;
   settingsOpenFolder: string;
+  settingsChangeGarden: string;
+  startingMessage: string;
   settingsIndexedPages: (n: number) => string;
   settingsSecAgentsVerif: string;
   settingsManualTitle: string;
@@ -147,6 +150,7 @@ const EN: ITranslations = {
   saved: "Saved",
   copyMcpUrl: "Copy MCP URL",
   copyMcpConfig: "Copy MCP JSON",
+  copyAgentPrompt: "Copy AGENTS.md",
   copied: "Copied",
   onboardingWelcome: "Welcome to Herbarium",
   onboardingSubtitle: "Your local-first botanical field notebook for technical knowledge written alongside your coding agents.",
@@ -192,6 +196,8 @@ const EN: ITranslations = {
   settingsMinimizeTrayDesc: "Keep the local MCP server alive when closing the window.",
   settingsSecGardenData: "3. Garden & Data",
   settingsOpenFolder: "Open Folder",
+  settingsChangeGarden: "Switch Garden",
+  startingMessage: "Starting local garden & MCP server...",
   settingsIndexedPages: (n) => `Indexed ${n} pages.`,
   settingsSecAgentsVerif: "4. Agents & Verification",
   settingsManualTitle: "Manual (by you)",
@@ -261,6 +267,7 @@ const ES: ITranslations = {
   saved: "Guardado",
   copyMcpUrl: "Copiar URL MCP",
   copyMcpConfig: "Copiar JSON MCP",
+  copyAgentPrompt: "Copiar AGENTS.md",
   copied: "Copiado",
   onboardingWelcome: "Bienvenido a Herbarium",
   onboardingSubtitle: "Tu cuaderno de campo botánico local-first para conocimiento técnico escrito junto a tus agentes de código.",
@@ -306,6 +313,8 @@ const ES: ITranslations = {
   settingsMinimizeTrayDesc: "Mantiene activo el servidor MCP local cuando cierras la ventana.",
   settingsSecGardenData: "3. Jardín y Datos",
   settingsOpenFolder: "Abrir carpeta",
+  settingsChangeGarden: "Cambiar jardín",
+  startingMessage: "Iniciando jardín local y servidor MCP...",
   settingsIndexedPages: (n) => `${n} páginas indexadas.`,
   settingsSecAgentsVerif: "4. Agentes y Verificación",
   settingsManualTitle: "Manual (por ti)",

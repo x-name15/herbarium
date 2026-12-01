@@ -4,6 +4,26 @@ All notable changes to Herbarium are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.3] - 2026-12-01 — Embedded agent instructions, localized tray, instant startup, and clean quit
+
+### Added
+- Embedded canonical agent protocol (`internal/agents/AGENTS.md`) delivered automatically in MCP `ServerOptions.Instructions`, exposed at `GET /api/v1/agents/instructions`, and copyable in one click via **Copy AGENTS.md** in Settings.
+- **Switch Garden** button in **Settings -> Garden & Data** to change the active garden folder without editing `app.json`.
+- Herbarium botanical logo in `README.md`.
+
+### Changed
+- Localized Windows/macOS/Linux system tray menu (`es` / `en`) synchronized automatically with `ui_language`.
+- Made desktop garden startup non-blocking so the window opens immediately with a localized loader while polling `ready` status.
+- Cached last-used `ui_language` and `theme` in `localStorage` to eliminate default theme/language flashes on startup before `.herbarium/config.yaml` finishes loading.
+- Synced `docs/ARCHITECTURE.md` and `docs/ROADMAP.md` with the Wails desktop layout and `0.1.x` release state.
+
+### Fixed
+- Pinned Windows WebView2 user data directory (`WebviewUserDataPath`) to `%APPDATA%\Herbarium\webview2` so versioned portable executables reuse one shared folder instead of creating a new folder per release.
+- Ensured **Quit Herbarium** from the system tray stops the HTTP/MCP server, closes SQLite handles, and terminates the process cleanly without lingering in Task Manager.
+- Added `bindings` to desktop Go build tags (`//go:build desktop || bindings`) so Wails v2 binding generation succeeds cleanly.
+
+---
+
 ## [0.1.2] - 2026-12-01 — System tray, Wails CORS fix, startup loader, and dynamic MCP config copy
 
 ### Added

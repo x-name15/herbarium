@@ -6,6 +6,8 @@ package main
 import (
 	"embed"
 	"log"
+	"os"
+	"path/filepath"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -18,6 +20,11 @@ var assets embed.FS
 
 func main() {
 	app := NewApp()
+
+	webviewDataDir := ""
+	if cfgDir, err := os.UserConfigDir(); err == nil {
+		webviewDataDir = filepath.Join(cfgDir, "Herbarium", "webview2")
+	}
 
 	err := wails.Run(&options.App{
 		Title:            "Herbarium",
@@ -45,6 +52,7 @@ func main() {
 			WebviewIsTransparent: false,
 			WindowIsTranslucent:  false,
 			Theme:                windows.SystemDefault,
+			WebviewUserDataPath:  webviewDataDir,
 		},
 	})
 	if err != nil {

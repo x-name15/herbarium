@@ -28,8 +28,10 @@ Dependencies point strictly inward. Storage packages never import `service`, `ap
 | `internal/service` | Single business-rule layer shared by HTTP API and MCP. Enforces agent attribution, mandatory sources, deduplication, project isolation, and vocabulary checks. |
 | `internal/mcp` | Thin MCP server over HTTP powered by `github.com/modelcontextprotocol/go-sdk`, translating tool calls into `internal/service` operations under an agent actor context. |
 | `internal/api` | Thin HTTP JSON REST API (`/api/v1`) serving the local web interface under a user actor context. |
-| `internal/server` | Wires `api`, `mcp`, and embedded frontend assets (`web/embed.go`) into one localhost `http.Server` with graceful shutdown. |
-| `cmd/herbarium` | CLI entry point (`init`, `serve`, `rebuild-index`, `version`). |
+| `internal/server` | Wires `api`, `mcp`, and optional static handlers into one localhost `http.Server` with graceful shutdown. |
+| `internal/tests` | Centralized black-box Go unit and integration test suite covering all packages. |
+| `cmd/herbarium` | Headless CLI entry point (`init`, `serve`, `rebuild-index`, `version`). |
+| `desktop/` | Wails v2 native desktop shell (`main.go`, `app.go`, `tray.go`, `frontend/`) bundling Preact + TypeScript + Tailwind with Windows system tray. |
 
 ## 4. Data flow
 

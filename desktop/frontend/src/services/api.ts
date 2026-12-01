@@ -179,6 +179,16 @@ export function fetchHealth(): Promise<IHealthResponse> {
 }
 
 /**
+ * Fetches the embedded low-token AGENTS.md instructions for copy-paste into coding agents.
+ *
+ * @returns Markdown instructions string.
+ */
+export async function fetchAgentInstructions(): Promise<string> {
+  const data = await requestJson<{ instructions: string }>("/api/v1/agents/instructions");
+  return data.instructions;
+}
+
+/**
  * Fetches persistent user settings from .herbarium/config.yaml.
  *
  * @returns {@link IUserSettings}.

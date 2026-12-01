@@ -118,4 +118,10 @@ func TestAPIEndToEndWorkflow(t *testing.T) {
 	if corsRec.Header().Get("Access-Control-Allow-Origin") != "http://wails.localhost" {
 		t.Fatalf("expected Wails origin CORS header, got %q", corsRec.Header().Get("Access-Control-Allow-Origin"))
 	}
+
+	// Embedded AGENTS.md instructions endpoint must return non-empty instructions.
+	rec = doReq(h, http.MethodGet, "/api/v1/agents/instructions", "")
+	if rec.Code != http.StatusOK || !bytes.Contains(rec.Body.Bytes(), []byte("check_pages")) {
+		t.Fatalf("GET /agents/instructions failed: status=%d body=%s", rec.Code, rec.Body.String())
+	}
 }
