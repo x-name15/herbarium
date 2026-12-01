@@ -556,6 +556,17 @@ export function SettingsView({
           {skillInstallMsg && (
             <div class="font-mono text-[11px] text-primary break-all">✓ {skillInstallMsg}</div>
           )}
+          <div class="pt-2 border-t border-hairline flex justify-end">
+            <a
+              href="https://github.com/x-name15/herbarium/issues/new?template=agent_support.md"
+              target="_blank"
+              rel="noreferrer"
+              class="inline-flex items-center gap-1.5 text-xs text-secondary hover:text-primary no-underline transition-colors"
+            >
+              <span>{t.requestAgentSupportLabel}</span>
+              <span class="material-symbols-outlined text-[14px]">open_in_new</span>
+            </a>
+          </div>
         </div>
       </section>
 
@@ -617,6 +628,7 @@ export function SettingsView({
               })
             }
           />
+          <span class="text-[11px] text-secondary leading-snug">{t.settingsPlantUmlHint}</span>
         </label>
       </section>
 

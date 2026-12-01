@@ -217,26 +217,28 @@ export function PageDetailView({
               {t.sourcesCount(page.sources.length)}
             </span>
           </div>
-          <div class="flex flex-col gap-2 bg-surface-lowest border border-hairline rounded-lg px-3 py-2.5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <TrustBadge t={t} label={detail.trust_label} sourcesCount={page.sources.length} />
-              {page.review !== EReviewStatus.Reviewed && (
-                <button
-                  type="button"
-                  onClick={() => void onMarkReviewed(page.slug)}
-                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary text-on-primary text-xs font-medium hover:opacity-90 cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <span class="material-symbols-outlined text-[14px]">check_circle</span>
-                  <span>{t.markReviewed}</span>
-                </button>
-              )}
-            </div>
-            <span class="text-[11px] text-secondary leading-snug">
-              {page.review === EReviewStatus.Reviewed
-                ? t.trustReviewedHint
-                : t.trustUnreviewedHint}
-            </span>
+          <div
+            class={`flex flex-wrap items-center gap-3 bg-surface-lowest border border-hairline rounded-lg px-3 py-2 ${
+              showLevelAxis ? "justify-between" : "justify-start"
+            }`}
+          >
+            <TrustBadge t={t} label={detail.trust_label} sourcesCount={page.sources.length} />
+            {page.review !== EReviewStatus.Reviewed && (
+              <button
+                type="button"
+                onClick={() => void onMarkReviewed(page.slug)}
+                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary text-on-primary text-xs font-medium hover:opacity-90 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <span class="material-symbols-outlined text-[14px]">check_circle</span>
+                <span>{t.markReviewed}</span>
+              </button>
+            )}
           </div>
+          <p class="text-[11px] text-secondary m-0 leading-snug">
+            {page.review === EReviewStatus.Reviewed
+              ? t.trustReviewedHint
+              : t.trustUnreviewedHint}
+          </p>
         </section>
 
         {showLevelAxis && (

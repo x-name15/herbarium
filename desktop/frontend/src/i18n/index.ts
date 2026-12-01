@@ -116,10 +116,13 @@ export interface ITranslations {
   settingsSecDiagrams: string;
   settingsMermaidLabel: string;
   settingsPlantUmlLabel: string;
+  settingsPlantUmlHint: string;
+  requestAgentSupportLabel: string;
   newRequestedNote: string;
   requestedNoteTitlePlaceholder: string;
   requestedNoteBodyPlaceholder: string;
   insertMermaidTemplate: string;
+  insertPlantUmlTemplate: string;
   linkedEntitiesTitle: string;
   createNoteLabel: string;
   installSkillTitle: string;
@@ -266,10 +269,13 @@ const EN: ITranslations = {
   settingsSecDiagrams: "6. Diagrams",
   settingsMermaidLabel: "Enable local offline Mermaid rendering",
   settingsPlantUmlLabel: "Optional Local PlantUML Renderer URL",
+  settingsPlantUmlHint: "PlantUML requires a JVM/Graphviz runtime, so Herbarium renders ```plantuml blocks via any local PlantUML server (e.g. docker run -p 8080:8080 plantuml/plantuml-server:jetty) without bloating the desktop binary.",
+  requestAgentSupportLabel: "Want support for another coding agent? Send us feedback",
   newRequestedNote: "New Requested Note",
   requestedNoteTitlePlaceholder: "Note title (e.g. Auth Flow Architecture)",
   requestedNoteBodyPlaceholder: "Write Markdown or paste a ```mermaid / ```plantuml diagram block...",
-  insertMermaidTemplate: "Insert Mermaid diagram",
+  insertMermaidTemplate: "Insert Mermaid",
+  insertPlantUmlTemplate: "Insert PlantUML",
   linkedEntitiesTitle: "Linked Pages",
   createNoteLabel: "Create Note",
   installSkillTitle: "Automatic Agent Skill (SKILL.md)",
@@ -426,10 +432,13 @@ const ES: ITranslations = {
   settingsSecDiagrams: "6. Diagramas",
   settingsMermaidLabel: "Activar renderizado local offline de Mermaid",
   settingsPlantUmlLabel: "URL opcional de renderizador local de PlantUML",
+  settingsPlantUmlHint: "PlantUML requiere JVM/Graphviz, por lo que Herbarium renderiza bloques ```plantuml contra tu servidor PlantUML local (ej. docker run -p 8080:8080 plantuml/plantuml-server:jetty) sin engordar el binario.",
+  requestAgentSupportLabel: "¿Quieres soporte para otro agente? Mándanos tu feedback",
   newRequestedNote: "Nueva nota solicitada",
   requestedNoteTitlePlaceholder: "Título de la nota (ej. Flujo de autenticación)",
   requestedNoteBodyPlaceholder: "Escribe Markdown o pega un bloque ```mermaid / ```plantuml...",
-  insertMermaidTemplate: "Insertar diagrama Mermaid",
+  insertMermaidTemplate: "Insertar Mermaid",
+  insertPlantUmlTemplate: "Insertar PlantUML",
   linkedEntitiesTitle: "Páginas enlazadas",
   createNoteLabel: "Crear nota",
   installSkillTitle: "Skill automática para agentes (SKILL.md)",
