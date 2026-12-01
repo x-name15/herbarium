@@ -4,6 +4,18 @@ All notable changes to Herbarium are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-01 — Agent support feedback link, PlantUML UX hints, trust bar polish, and Vitest security bump
+
+### Added
+- GitHub issue template (`.github/ISSUE_TEMPLATE/agent_support.md`) and a direct **"Want support for another coding agent? Send us feedback"** link inside **Settings -> Automatic Agent Skill**.
+- **Insert PlantUML** starter button in the **New Requested Note** modal and a clear local PlantUML server setup hint in **Settings -> Diagrams**.
+
+### Changed
+- Grouped the trust badge and **Mark reviewed** button together in single-column specimen headers and moved the explanatory caption outside the inner box to eliminate excessive whitespace.
+- Upgraded `vitest` devDependency to `^5.1.2` to resolve `@vitest/mocker` and `tinypool` audit advisories (`0 vulnerabilities`).
+
+---
+
 ## [0.2.0] - 2026-12-01 — Requested notes UI, offline Mermaid & local PlantUML diagrams, and agent skill installer
 
 ### Added

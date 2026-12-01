@@ -15,6 +15,8 @@ type TRequestedNotesViewProps = {
 
 const MERMAID_SNIPPET = `\n\`\`\`mermaid\nflowchart LR\n  A[Client] --> B[Herbarium MCP]\n  B --> C[(Markdown + SQLite)]\n\`\`\`\n`;
 
+const PLANTUML_SNIPPET = `\n\`\`\`plantuml\n@startuml\nClient -> Herbarium : MCP request\nHerbarium -> SQLite : Index FTS5\n@enduml\n\`\`\`\n`;
+
 /**
  * Workspace view for user-requested technical explanations and diagrams (`requested-notes/`).
  *
@@ -189,16 +191,26 @@ export function RequestedNotesView({
             onSubmit={handleSubmit}
             class="bg-surface-low border border-hairline rounded-xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto flex flex-col gap-3.5"
           >
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <h2 class="font-serif text-2xl text-on-surface m-0">{t.newRequestedNote}</h2>
-              <button
-                type="button"
-                onClick={() => setBody((prev) => prev + MERMAID_SNIPPET)}
-                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-primary-soft border border-primary/30 text-xs font-mono text-primary cursor-pointer"
-              >
-                <span class="material-symbols-outlined text-[14px]">schema</span>
-                <span>{t.insertMermaidTemplate}</span>
-              </button>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setBody((prev) => prev + MERMAID_SNIPPET)}
+                  class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-primary-soft border border-primary/30 text-xs font-mono text-primary cursor-pointer"
+                >
+                  <span class="material-symbols-outlined text-[14px]">schema</span>
+                  <span>{t.insertMermaidTemplate}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBody((prev) => prev + PLANTUML_SNIPPET)}
+                  class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface-container border border-hairline text-xs font-mono text-on-surface-variant hover:border-primary cursor-pointer"
+                >
+                  <span class="material-symbols-outlined text-[14px]">account_tree</span>
+                  <span>{t.insertPlantUmlTemplate}</span>
+                </button>
+              </div>
             </div>
 
             <input
