@@ -3,12 +3,15 @@ import {
   EUILanguage,
   EUITheme,
   EVerificationMode,
+  ISkillTarget,
   IUserSettings,
 } from "../models";
 import { ITranslations } from "../i18n";
 import {
   fetchAgentInstructions,
+  fetchAgentSkill,
   getStateExportUrl,
+  installAgentSkill,
   isWailsDesktop,
   openDesktopGarden,
   openGardenInFileManager,
@@ -54,6 +57,10 @@ export function SettingsView({
   const [agentPromptCustomized, setAgentPromptCustomized] = useState(false);
   const [savingAgentPrompt, setSavingAgentPrompt] = useState(false);
   const [savedAgentPrompt, setSavedAgentPrompt] = useState(false);
+  const [skillContent, setSkillContent] = useState("");
+  const [skillTargets, setSkillTargets] = useState<ISkillTarget[]>([]);
+  const [copiedSkill, setCopiedSkill] = useState(false);
+  const [skillInstallMsg, setSkillInstallMsg] = useState<string | null>(null);
 
   useEffect(() => {
     setDraft(settings);
@@ -67,6 +74,14 @@ export function SettingsView({
       })
       .catch(() => {
         // Ignore if instructions fail to preload.
+      });
+    void fetchAgentSkill()
+      .then((res) => {
+        setSkillContent(res.skill);
+        setSkillTargets(res.targets ?? []);
+      })
+      .catch(() => {
+        // Ignore if skill metadata fails to preload.
       });
   }, []);
 
@@ -151,6 +166,21 @@ export function SettingsView({
     } finally {
       setSavingAgentPrompt(false);
     }
+  }
+
+  async function handleCopySkill() {
+    if (!skillContent) {
+      return;
+    }
+    await navigator.clipboard.writeText(skillContent);
+    setCopiedSkill(true);
+    setTimeout(() => setCopiedSkill(false), 1800);
+  }
+
+  async function handleInstallSkill(targetId: string) {
+    const res = await installAgentSkill(targetId);
+    setSkillInstallMsg(t.installedAtLabel(res.installed_path));
+    setTimeout(() => setSkillInstallMsg(null), 4000);
   }
 
   return (
@@ -481,6 +511,50 @@ export function SettingsView({
                 </div>
               </div>
             </div>
+          )}
+        </div>
+
+        {/* One-click Automatic Agent Skill installer */}
+        <div class="bg-surface-lowest border border-hairline rounded-lg p-3.5 flex flex-col gap-3">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <div class="font-medium text-xs text-on-surface">{t.installSkillTitle}</div>
+              <div class="text-[11px] text-secondary mt-0.5">{t.installSkillDesc}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleCopySkill()}
+              class="px-3 py-1 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary cursor-pointer shrink-0"
+            >
+              {copiedSkill ? t.copied : t.copySkillLabel}
+            </button>
+          </div>
+          {skillTargets.length > 0 && (
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {skillTargets.map((target) => (
+                <div
+                  key={target.id}
+                  class="flex items-center justify-between gap-2 bg-surface border border-hairline rounded-md px-3 py-2"
+                >
+                  <div class="min-w-0">
+                    <div class="text-xs font-medium text-on-surface">{target.label}</div>
+                    <div class="font-mono text-[10px] text-secondary truncate" title={target.path}>
+                      {target.path}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleInstallSkill(target.id)}
+                    class="px-2.5 py-1 rounded bg-primary-soft border border-primary/30 text-[11px] font-medium text-primary hover:opacity-90 cursor-pointer shrink-0"
+                  >
+                    {t.installLabel}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          {skillInstallMsg && (
+            <div class="font-mono text-[11px] text-primary break-all">✓ {skillInstallMsg}</div>
           )}
         </div>
       </section>

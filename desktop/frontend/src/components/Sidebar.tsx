@@ -11,6 +11,7 @@ type TSidebarProps = {
     projects: number;
     technologies: number;
     concepts: number;
+    requestedNotes: number;
     pendingProposals: number;
   };
   resolvedTheme: "light" | "dark";
@@ -152,13 +153,19 @@ export function Sidebar({
               </span>
             </button>
 
-            <div class="flex items-center justify-between px-2.5 py-1.5 text-[13px] text-secondary/60 cursor-not-allowed">
+            <button
+              type="button"
+              class={navItemClass(route === "requested-notes")}
+              onClick={() => onNavigate("requested-notes")}
+            >
               <span class="flex items-center gap-2">
                 <span class="material-symbols-outlined text-[16px]">draw</span>
                 <span>{t.requestedNotes}</span>
               </span>
-              <span class="font-mono text-[10px] px-1.5 rounded bg-surface-container">v0.2</span>
-            </div>
+              <span class="font-mono text-[11px] px-1.5 rounded bg-surface-container text-secondary">
+                {counts.requestedNotes}
+              </span>
+            </button>
 
             <div class="flex items-center justify-between px-2.5 py-1.5 text-[13px] text-secondary/60 cursor-not-allowed">
               <span class="flex items-center gap-2">

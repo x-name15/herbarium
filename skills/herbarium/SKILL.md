@@ -10,6 +10,7 @@ When the `herbarium` MCP server is available, follow this low-token workflow aut
 ## 1. Hard Rules
 - **Repository first:** Never let a Herbarium page contradict actual code in the repository.
 - **Never block delivery:** Solve the user's task first (or batch Herbarium writes right after decisions settle).
+- **Match garden language:** Check `ui_language` returned by `get_project_context` (or the MCP server instructions) and write all page titles, bodies, decision explanations, and relation reasons in that language (`es` or `en`).
 - **Skip trivial work:** Do NOT write for typo fixes, formatting, minor renames, or passing mentions of ubiquitous tools (`git`, `json`, `http`) with no architectural trade-off.
 - **Valid `sources[].kind` values only:** `repo` (`path/to/file.ext` or `path@sha`), `docs` (`https://...`), `web` (`https://...`), `agent_knowledge`, or `user`.
 

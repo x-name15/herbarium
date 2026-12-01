@@ -16,6 +16,7 @@ Your goal is to document meaningful technical knowledge and real decisions **wit
    - `agent_knowledge`: only when no verifiable source exists (never fabricate URLs or hashes)
    - `user`: directly stated by the human developer
 5. **Respect project isolation:** Never copy facts from project A into project B.
+6. **Match the garden's configured language:** Check `ui_language` in `get_project_context` (or the Active Garden Language note below) and write all page titles, bodies, decision reasons, and relation reasons in that language (`es` or `en`).
 
 ## Low-token 4-step protocol
 

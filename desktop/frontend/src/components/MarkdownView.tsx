@@ -1,7 +1,11 @@
 import { ComponentChildren } from "preact";
+import { DiagramBlock } from "./DiagramBlock";
 
 type TMarkdownViewProps = {
   content: string;
+  mermaidEnabled?: boolean;
+  plantUmlUrl?: string;
+  resolvedTheme?: "light" | "dark";
 };
 
 /**
@@ -84,7 +88,12 @@ export function renderInlineCode(text: string): ComponentChildren[] {
  * @param props - Raw Markdown content string.
  * @returns Structured Preact element tree.
  */
-export function MarkdownView({ content }: TMarkdownViewProps) {
+export function MarkdownView({
+  content,
+  mermaidEnabled = true,
+  plantUmlUrl,
+  resolvedTheme = "dark",
+}: TMarkdownViewProps) {
   const lines = content.replace(/\r\n/g, "\n").split("\n");
   const blocks: ComponentChildren[] = [];
 
@@ -95,7 +104,7 @@ export function MarkdownView({ content }: TMarkdownViewProps) {
     const line = lines[i];
 
     if (line.startsWith("```")) {
-      const lang = line.slice(3).trim();
+      const lang = line.slice(3).trim().toLowerCase();
       const codeLines: string[] = [];
       i++;
       while (i < lines.length && !lines[i].startsWith("```")) {
@@ -103,20 +112,34 @@ export function MarkdownView({ content }: TMarkdownViewProps) {
         i++;
       }
       i++;
-      blocks.push(
-        <div key={`code-${i}`} class="my-3">
-          {lang && (
-            <div class="font-mono text-[10px] uppercase tracking-wider text-secondary bg-surface-container border border-b-0 border-hairline rounded-t-lg px-3 py-1 inline-block">
-              {lang}
-            </div>
-          )}
-          <pre
-            class={`bg-surface-lowest border border-hairline ${lang ? "rounded-b-lg rounded-tr-lg" : "rounded-lg"} p-3.5 overflow-x-auto font-mono text-xs text-on-surface m-0`}
-          >
-            <code>{codeLines.join("\n")}</code>
-          </pre>
-        </div>
-      );
+      const codeBody = codeLines.join("\n");
+      if (lang === "mermaid" || lang === "plantuml") {
+        blocks.push(
+          <DiagramBlock
+            key={`diag-${i}`}
+            lang={lang}
+            code={codeBody}
+            mermaidEnabled={mermaidEnabled}
+            plantUmlUrl={plantUmlUrl}
+            resolvedTheme={resolvedTheme}
+          />
+        );
+      } else {
+        blocks.push(
+          <div key={`code-${i}`} class="my-3">
+            {lang && (
+              <div class="font-mono text-[10px] uppercase tracking-wider text-secondary bg-surface-container border border-b-0 border-hairline rounded-t-lg px-3 py-1 inline-block">
+                {lang}
+              </div>
+            )}
+            <pre
+              class={`bg-surface-lowest border border-hairline ${lang ? "rounded-b-lg rounded-tr-lg" : "rounded-lg"} p-3.5 overflow-x-auto font-mono text-xs text-on-surface m-0`}
+            >
+              <code>{codeBody}</code>
+            </pre>
+          </div>
+        );
+      }
       continue;
     }
 

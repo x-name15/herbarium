@@ -269,3 +269,52 @@ func TestAgentInstructionsOverrideAndLiveEvents(t *testing.T) {
 		t.Fatalf("ResetAgentInstructions failed: err=%v", err)
 	}
 }
+
+func TestSpanishLocalizedUsageAndProjectContextLanguage(t *testing.T) {
+	svc := openTestService(t)
+	settings := svc.Settings()
+	settings.UILanguage = config.LangSpanish
+	if _, err := svc.UpdateSettings(settings); err != nil {
+		t.Fatalf("UpdateSettings(es) failed: %v", err)
+	}
+
+	if _, err := svc.CreatePage(service.ActorAgent, service.CreatePageInput{
+		Type:       model.PageTypeProject,
+		Slug:       "jardin",
+		Title:      "Jardín",
+		Body:       "Proyecto de prueba.",
+		Repository: &model.RepositoryRef{Remote: "https://github.com/acme/jardin.git"},
+		Sources:    []model.Source{{Kind: model.SourceRepo, Ref: "README.md"}},
+	}); err != nil {
+		t.Fatalf("CreatePage(project) failed: %v", err)
+	}
+	if _, err := svc.CreatePage(service.ActorAgent, service.CreatePageInput{
+		Type:     model.PageTypeTechnology,
+		Slug:     "go",
+		Title:    "Go",
+		Category: "language",
+		Body:     "Lenguaje compilado.",
+		Sources:  []model.Source{{Kind: model.SourceDocs, Ref: "https://go.dev"}},
+	}); err != nil {
+		t.Fatalf("CreatePage(technology) failed: %v", err)
+	}
+
+	usage, err := svc.RecordDecision(service.ActorAgent, service.RecordDecisionInput{
+		Project: "jardin",
+		Target:  "go",
+		Chosen:  "Go 1.26",
+		Why:     "Binario único multiplataforma.",
+		Sources: []model.Source{{Kind: model.SourceRepo, Ref: "go.mod"}},
+	})
+	if err != nil {
+		t.Fatalf("RecordDecision failed: %v", err)
+	}
+	if usage.Title != "Jardín usa Go" {
+		t.Fatalf("expected Spanish usage title, got %q", usage.Title)
+	}
+
+	ctx, err := svc.GetProjectContext("https://github.com/acme/jardin.git", "")
+	if err != nil || ctx.UILanguage != config.LangSpanish {
+		t.Fatalf("expected ui_language=es in ProjectContext, got %+v err=%v", ctx, err)
+	}
+}
