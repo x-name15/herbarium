@@ -7,7 +7,6 @@ import (
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/x-name15/herbarium/internal/agents"
 	"github.com/x-name15/herbarium/internal/index"
 	"github.com/x-name15/herbarium/internal/model"
 	"github.com/x-name15/herbarium/internal/service"
@@ -16,13 +15,14 @@ import (
 
 // NewServer constructs an MCP server wired to Herbarium's unified service layer.
 func NewServer(svc *service.Service) *sdkmcp.Server {
+	instructions, _, _ := svc.AgentInstructions()
 	srv := sdkmcp.NewServer(
 		&sdkmcp.Implementation{
 			Name:    "herbarium",
 			Version: version.Version,
 		},
 		&sdkmcp.ServerOptions{
-			Instructions: agents.Instructions(),
+			Instructions: instructions,
 		},
 	)
 	registerTools(srv, svc)
@@ -31,9 +31,8 @@ func NewServer(svc *service.Service) *sdkmcp.Server {
 
 // NewHTTPHandler returns an http.Handler serving Streamable HTTP MCP sessions for Herbarium.
 func NewHTTPHandler(svc *service.Service) http.Handler {
-	mcpServer := NewServer(svc)
 	return sdkmcp.NewStreamableHTTPHandler(
-		func(*http.Request) *sdkmcp.Server { return mcpServer },
+		func(*http.Request) *sdkmcp.Server { return NewServer(svc) },
 		&sdkmcp.StreamableHTTPOptions{},
 	)
 }

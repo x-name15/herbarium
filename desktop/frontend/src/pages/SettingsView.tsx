@@ -13,6 +13,8 @@ import {
   openDesktopGarden,
   openGardenInFileManager,
   rebuildIndex,
+  resetAgentInstructions,
+  saveAgentInstructions,
   selectGardenDirectory,
 } from "../services/api";
 
@@ -47,10 +49,26 @@ export function SettingsView({
   const [copiedMcp, setCopiedMcp] = useState(false);
   const [copiedConfig, setCopiedConfig] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const [showAgentEditor, setShowAgentEditor] = useState(false);
+  const [agentPromptDraft, setAgentPromptDraft] = useState("");
+  const [agentPromptCustomized, setAgentPromptCustomized] = useState(false);
+  const [savingAgentPrompt, setSavingAgentPrompt] = useState(false);
+  const [savedAgentPrompt, setSavedAgentPrompt] = useState(false);
 
   useEffect(() => {
     setDraft(settings);
   }, [settings]);
+
+  useEffect(() => {
+    void fetchAgentInstructions()
+      .then((res) => {
+        setAgentPromptDraft(res.instructions);
+        setAgentPromptCustomized(res.customized);
+      })
+      .catch(() => {
+        // Ignore if instructions fail to preload.
+      });
+  }, []);
 
   async function handleSave(e: Event) {
     e.preventDefault();
@@ -105,10 +123,34 @@ export function SettingsView({
   }
 
   async function handleCopyAgentPrompt() {
-    const prompt = await fetchAgentInstructions();
-    await navigator.clipboard.writeText(prompt);
+    const res = await fetchAgentInstructions();
+    await navigator.clipboard.writeText(res.instructions);
     setCopiedPrompt(true);
     setTimeout(() => setCopiedPrompt(false), 1800);
+  }
+
+  async function handleSaveAgentPrompt() {
+    setSavingAgentPrompt(true);
+    try {
+      const res = await saveAgentInstructions(agentPromptDraft);
+      setAgentPromptDraft(res.instructions);
+      setAgentPromptCustomized(res.customized);
+      setSavedAgentPrompt(true);
+      setTimeout(() => setSavedAgentPrompt(false), 2000);
+    } finally {
+      setSavingAgentPrompt(false);
+    }
+  }
+
+  async function handleResetAgentPrompt() {
+    setSavingAgentPrompt(true);
+    try {
+      const res = await resetAgentInstructions();
+      setAgentPromptDraft(res.instructions);
+      setAgentPromptCustomized(res.customized);
+    } finally {
+      setSavingAgentPrompt(false);
+    }
   }
 
   return (
@@ -374,6 +416,78 @@ export function SettingsView({
                 />
               </label>
             )
+          )}
+        </div>
+
+        {/* Editable AGENTS.md instructions */}
+        <div class="bg-surface-lowest border border-hairline rounded-lg p-3.5 flex flex-col gap-3 mt-1">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-xs text-on-surface font-medium">AGENTS.md</span>
+              <span
+                class={`font-mono text-[10px] px-1.5 py-0.5 rounded border ${
+                  agentPromptCustomized
+                    ? "bg-primary-soft text-primary border-primary/30"
+                    : "bg-surface-container text-secondary border-hairline"
+                }`}
+              >
+                {agentPromptCustomized ? t.customAgentBadge : t.defaultAgentBadge}
+              </span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAgentEditor((v) => !v)}
+                class="px-3 py-1 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary cursor-pointer"
+              >
+                {showAgentEditor ? t.hideAgentPrompt : t.editAgentPrompt}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleCopyAgentPrompt()}
+                class="px-3 py-1 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary cursor-pointer"
+              >
+                {copiedPrompt ? t.copied : t.copyAgentPrompt}
+              </button>
+            </div>
+          </div>
+
+          {showAgentEditor && (
+            <div class="flex flex-col gap-2.5">
+              <textarea
+                rows={12}
+                value={agentPromptDraft}
+                onInput={(e) =>
+                  setAgentPromptDraft((e.currentTarget as HTMLTextAreaElement).value)
+                }
+                class="w-full bg-surface border border-hairline rounded-md p-3 font-mono text-xs text-on-surface leading-relaxed focus:outline-none focus:border-primary"
+              />
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-mono text-[11px] text-secondary">
+                  {savedAgentPrompt ? `✓ ${t.saved}` : ".herbarium/AGENTS.md"}
+                </span>
+                <div class="flex items-center gap-2">
+                  {agentPromptCustomized && (
+                    <button
+                      type="button"
+                      disabled={savingAgentPrompt}
+                      onClick={() => void handleResetAgentPrompt()}
+                      class="px-3 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-secondary hover:text-on-surface cursor-pointer"
+                    >
+                      {t.resetAgentPrompt}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={savingAgentPrompt}
+                    onClick={() => void handleSaveAgentPrompt()}
+                    class="px-3.5 py-1.5 rounded-md bg-primary text-on-primary text-xs font-medium hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                  >
+                    {t.saveAgentPrompt}
+                  </button>
+                </div>
+              </div>
+            </div>
           )}
         </div>
       </section>

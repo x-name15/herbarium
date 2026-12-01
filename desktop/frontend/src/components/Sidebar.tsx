@@ -18,6 +18,9 @@ type TSidebarProps = {
   onToggleTheme: (next: EUITheme) => void;
   onCopyMcpUrl: () => void;
   copiedMcp: boolean;
+  onRefresh: () => void;
+  refreshing: boolean;
+  liveSynced: boolean;
 };
 
 /**
@@ -39,6 +42,9 @@ export function Sidebar({
   onToggleTheme,
   onCopyMcpUrl,
   copiedMcp,
+  onRefresh,
+  refreshing,
+  liveSynced,
 }: TSidebarProps) {
   const port = listenAddr.includes(":") ? listenAddr.split(":").pop() : "4321";
 
@@ -62,11 +68,27 @@ export function Sidebar({
           <span class="font-mono text-[11px] text-secondary">v{version}</span>
         </div>
 
-        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-surface-container border border-hairline text-xs font-mono text-on-surface-variant">
+        <div class="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-md bg-surface-container border border-hairline text-xs font-mono text-on-surface-variant">
           <span class="flex items-center gap-1.5 truncate">
             <span class="material-symbols-outlined text-[14px] text-primary">folder_open</span>
             <span class="truncate">{vaultTitle}</span>
           </span>
+          <button
+            type="button"
+            onClick={onRefresh}
+            title={liveSynced ? t.liveSyncNotice : t.refreshLabel}
+            class={`shrink-0 inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors cursor-pointer ${
+              liveSynced
+                ? "text-primary bg-primary-soft"
+                : "text-secondary hover:text-primary"
+            }`}
+          >
+            <span
+              class={`material-symbols-outlined text-[15px] ${refreshing ? "animate-spin" : ""}`}
+            >
+              refresh
+            </span>
+          </button>
         </div>
 
         <button
