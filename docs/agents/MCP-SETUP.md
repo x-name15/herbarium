@@ -85,7 +85,7 @@ herbarium install-skill codex         # ~/.codex/skills/herbarium/SKILL.md
 
 ## Optional Outbound Webhooks (n8n / Automation)
 
-To trigger self-hosted n8n workflows or local scripts whenever an agent records a page or decision, configure `webhooks` in **Settings -> 2. Desktop App & MCP Server** (or `.herbarium/config.yaml`). Webhooks are opt-in and disabled by default.
+To trigger self-hosted n8n workflows or local scripts whenever an agent records a page or decision, configure `webhooks` in **Settings -> 7. Webhooks & Automation** (or `.herbarium/config.yaml`). Each webhook supports optional per-event filters (`page_created`, `page_updated`, `page_deleted`, `decision_recorded`, `proposal_created`, `requested_note_created`) and a one-click **Test** button (`POST /api/v1/webhooks/test`). Webhooks are opt-in and disabled by default.
 
 ## Custom port
 

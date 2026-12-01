@@ -240,6 +240,7 @@ type Page struct {
 	Slug               string         `yaml:"slug" json:"slug"`
 	Title              string         `yaml:"title" json:"title"`
 	Category           string         `yaml:"category,omitempty" json:"category,omitempty"`
+	Tags               []string       `yaml:"tags,omitempty" json:"tags,omitempty"`
 	Aliases            []string       `yaml:"aliases,omitempty" json:"aliases,omitempty"`
 	Author             Author         `yaml:"author" json:"author"`
 	Review             ReviewStatus   `yaml:"review" json:"review"`

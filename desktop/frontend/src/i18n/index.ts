@@ -42,6 +42,18 @@ export interface ITranslations {
   removeLabel: string;
   deletePageLabel: string;
   confirmDeleteLabel: string;
+  editPageLabel: string;
+  writeTabLabel: string;
+  previewTabLabel: string;
+  exportDossierLabel: string;
+  associatedNotesTitle: string;
+  addNoteHereLabel: string;
+  newNoteLabel: string;
+  noteTitlePlaceholder: string;
+  noteTagsPlaceholder: string;
+  tagsFilterLabel: string;
+  templateMeetingLabel: string;
+  templateDebugLabel: string;
   relationshipMap: string;
   searchPlaceholder: string;
   settings: string;
@@ -213,6 +225,18 @@ const EN: ITranslations = {
   removeLabel: "Remove",
   deletePageLabel: "Delete",
   confirmDeleteLabel: "Confirm delete?",
+  editPageLabel: "Edit",
+  writeTabLabel: "Write",
+  previewTabLabel: "Preview",
+  exportDossierLabel: "Export Dossier",
+  associatedNotesTitle: "Associated Notes",
+  addNoteHereLabel: "New note here",
+  newNoteLabel: "New Note",
+  noteTitlePlaceholder: "Note title (e.g. Q3 Migration Requirements)",
+  noteTagsPlaceholder: "Tags separated by commas (e.g. meeting, architecture, prod)",
+  tagsFilterLabel: "Tags",
+  templateMeetingLabel: "Meeting / Context",
+  templateDebugLabel: "Debug / Finding",
   relationshipMap: "Relationship Map",
   searchPlaceholder: "Search",
   settings: "Settings",
@@ -408,6 +432,18 @@ const ES: ITranslations = {
   removeLabel: "Quitar",
   deletePageLabel: "Eliminar",
   confirmDeleteLabel: "¿Confirmar?",
+  editPageLabel: "Editar",
+  writeTabLabel: "Escribir",
+  previewTabLabel: "Vista previa",
+  exportDossierLabel: "Exportar Pliego",
+  associatedNotesTitle: "Notas asociadas",
+  addNoteHereLabel: "Nueva nota aquí",
+  newNoteLabel: "Nueva nota",
+  noteTitlePlaceholder: "Título de la nota (ej. Requisitos migración Q3)",
+  noteTagsPlaceholder: "Etiquetas separadas por comas (ej. reunion, arquitectura, prod)",
+  tagsFilterLabel: "Etiquetas",
+  templateMeetingLabel: "Reunión / Contexto",
+  templateDebugLabel: "Hallazgo / Debug",
   relationshipMap: "Mapa de Relaciones",
   searchPlaceholder: "Buscar",
   settings: "Ajustes",

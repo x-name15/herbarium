@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | `0.1.x` | Core garden, SQLite state + FTS5 index, unified rules, 10 MCP tools, HTTP API, Wails desktop app (Light/Dark + tray + NSIS installer) | Released |
 | `0.2.x` | Requested notes UI, offline Mermaid & local PlantUML viewers, agent skill installer, Review Queue, Community links, and outbound webhooks | Released |
-| `0.3.0` | Free-form user notes area (`notes/`) and one-click Project Dossier (*Pliego*) Markdown export | Planned |
+| `0.3.0` | Free-form user notes area (`notes/`), bidirectional Associated Notes, inline Markdown editor, and Project Pliego/Dossier export | Released |
 | `0.4.0` | Interactive navigable relationship map filterable by project and chronological Project Decision History timeline | Planned |
 | Later | Automated agent verification mode, optional project-level understanding setting, dedicated ticket entity if needed | Deferred |
 
@@ -35,7 +35,7 @@
 - Requested notes workspace view (`RequestedNotesView`), creation modal, linked entity chips, and `POST /api/v1/requested-notes`.
 - 100% offline Mermaid diagram renderer (`DiagramBlock`) with theme sync, zoom lightbox, and SVG download, plus optional local PlantUML server support.
 - One-click `SKILL.md` installer (UI + `herbarium install-skill` CLI) and automatic `ui_language` alignment for MCP agents.
-- Review Queue (`Por revisar`) with stale specimen (`>90d`) detection, Community feedback links, 1-click Markdown copy, Stable/Pre-release update check, and optional outbound local webhooks (n8n / automation).
+- Review Queue (`Por revisar`) with stale specimen (`>90d`) detection, Community feedback links, 1-click Markdown copy, two-step page deletion (`DELETE /api/v1/pages/{slug}`), `Esc` navigation shortcut, Stable/Pre-release update check, and optional outbound local webhooks with per-event filters & one-click Test dispatch (n8n / automation).
 
 **Done when:**
 - A user can request or view a note containing Mermaid blocks rendered locally with no external network calls, review pending/stale entries in one place, and optionally wire local webhooks.
