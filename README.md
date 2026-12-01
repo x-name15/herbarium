@@ -6,6 +6,8 @@ Herbarium is a local-first, single-user learning notebook that AI coding agents 
 
 **Current status:** `0.1.x` released with Go core, hybrid storage, HTTP API, MCP server, and Wails desktop app (Light/Dark themes, Windows portable & NSIS installer).
 
+![Herbarium v0.1.5 Desktop Preview](.github/images/herbarium_0.1.5.png)
+
 ---
 
 ## Core principles

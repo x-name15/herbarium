@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/x-name15/herbarium/internal/agents"
 	"github.com/x-name15/herbarium/internal/config"
 	"github.com/x-name15/herbarium/internal/model"
 	"github.com/x-name15/herbarium/internal/service"
@@ -25,10 +26,13 @@ func NewHandler(svc *service.Service) http.Handler {
 	mux.HandleFunc("GET /api/v1/agents/instructions", h.agentInstructions)
 	mux.HandleFunc("PUT /api/v1/agents/instructions", h.saveAgentInstructions)
 	mux.HandleFunc("DELETE /api/v1/agents/instructions", h.resetAgentInstructions)
+	mux.HandleFunc("GET /api/v1/agents/skill", h.agentSkill)
+	mux.HandleFunc("POST /api/v1/agents/skill/install", h.installAgentSkill)
 	mux.HandleFunc("GET /api/v1/settings", h.getSettings)
 	mux.HandleFunc("PUT /api/v1/settings", h.updateSettings)
 	mux.HandleFunc("GET /api/v1/pages", h.listPages)
 	mux.HandleFunc("POST /api/v1/pages", h.createPage)
+	mux.HandleFunc("POST /api/v1/requested-notes", h.createRequestedNote)
 	mux.HandleFunc("GET /api/v1/pages/{slug}", h.getPage)
 	mux.HandleFunc("PATCH /api/v1/pages/{slug}", h.updatePage)
 	mux.HandleFunc("POST /api/v1/pages/{slug}/review", h.reviewPage)
@@ -151,6 +155,55 @@ func (h *handler) resetAgentInstructions(w http.ResponseWriter, _ *http.Request)
 		"instructions": instructions,
 		"customized":   false,
 	})
+}
+
+func (h *handler) agentSkill(w http.ResponseWriter, _ *http.Request) {
+	targets, err := agents.SkillTargets()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"skill":   agents.Skill(),
+		"targets": targets,
+	})
+}
+
+func (h *handler) installAgentSkill(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Target string `json:"target"`
+	}
+	if err := decodeJSON(r, &body); err != nil {
+		writeError(w, err)
+		return
+	}
+	installed, err := agents.InstallSkill(body.Target)
+	if err != nil {
+		writeError(w, model.NewDomainError("invalid_skill_target", model.ErrValidation, err.Error()))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"target":         installed.ID,
+		"label":          installed.Label,
+		"installed_path": installed.Path,
+	})
+}
+
+func (h *handler) createRequestedNote(w http.ResponseWriter, r *http.Request) {
+	var req service.CreateRequestedNoteInput
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	if len(req.Sources) == 0 {
+		req.Sources = []model.Source{{Kind: model.SourceUser}}
+	}
+	page, err := h.svc.CreateRequestedNote(service.ActorUser, req)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, page)
 }
 
 func (h *handler) getSettings(w http.ResponseWriter, _ *http.Request) {

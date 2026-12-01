@@ -16,6 +16,7 @@ import {
 import { getTranslations } from "./i18n";
 import {
   approveProposal,
+  createRequestedNote,
   fetchDesktopStatus,
   fetchHealth,
   fetchPageDetail,
@@ -39,6 +40,7 @@ import { PageDetailView } from "./pages/PageDetailView";
 import { SearchView } from "./pages/SearchView";
 import { ProposalsView } from "./pages/ProposalsView";
 import { SettingsView } from "./pages/SettingsView";
+import { RequestedNotesView } from "./pages/RequestedNotesView";
 
 const LS_LANG_KEY = "herbarium:ui_language";
 const LS_THEME_KEY = "herbarium:theme";
@@ -93,6 +95,7 @@ export function App() {
   const [projects, setProjects] = useState<IPageSummary[]>([]);
   const [technologies, setTechnologies] = useState<IPageSummary[]>([]);
   const [concepts, setConcepts] = useState<IPageSummary[]>([]);
+  const [requestedNotes, setRequestedNotes] = useState<IPageSummary[]>([]);
   const [proposals, setProposals] = useState<IRelationProposal[]>([]);
   const [vocabulary, setVocabulary] = useState<IRelationTypeDef[]>([]);
   const [selectedDetail, setSelectedDetail] = useState<IPageDetail | null>(null);
@@ -143,12 +146,13 @@ export function App() {
         return;
       }
 
-      const [h, s, prj, tech, cpt, propsList, vocab] = await Promise.all([
+      const [h, s, prj, tech, cpt, reqNotes, propsList, vocab] = await Promise.all([
         fetchHealth(),
         fetchSettings(),
         fetchPages(EPageType.Project),
         fetchPages(EPageType.Technology),
         fetchPages(EPageType.Concept),
+        fetchPages(EPageType.RequestedNote),
         fetchProposals(),
         fetchVocabulary(),
       ]);
@@ -166,6 +170,7 @@ export function App() {
       setProjects(prj);
       setTechnologies(tech);
       setConcepts(cpt);
+      setRequestedNotes(reqNotes);
       setProposals(propsList);
       setVocabulary(vocab);
       setBooting(false);
@@ -292,6 +297,7 @@ export function App() {
             projects: projects.length,
             technologies: technologies.length,
             concepts: concepts.length,
+            requestedNotes: requestedNotes.length,
             pendingProposals,
           }}
           resolvedTheme={resolvedTheme}
@@ -340,6 +346,9 @@ export function App() {
             t={t}
             detail={selectedDetail}
             projectLevelsEnabled={settings?.project_levels_enabled ?? false}
+            mermaidEnabled={settings?.diagrams.mermaid_enabled ?? true}
+            plantUmlUrl={settings?.diagrams.plantuml_renderer_url}
+            resolvedTheme={resolvedTheme}
             onBack={() => setSelectedDetail(null)}
             onNavigateSlug={(slug) => void openPage(slug)}
             onMarkReviewed={async (slug) => {
@@ -350,6 +359,19 @@ export function App() {
             onChangeLevel={async (slug, level: EUnderstandingLevel) => {
               await updateUnderstandingLevel(slug, level);
               await openPage(slug);
+              await refreshAll();
+            }}
+          />
+        ) : route === "requested-notes" ? (
+          <RequestedNotesView
+            t={t}
+            notes={requestedNotes}
+            projects={projects}
+            technologies={technologies}
+            concepts={concepts}
+            onSelectSlug={(slug) => void openPage(slug)}
+            onCreateNote={async (input) => {
+              await createRequestedNote(input);
               await refreshAll();
             }}
           />
@@ -383,14 +405,14 @@ export function App() {
             <div class="max-w-xl mx-auto px-6 py-12 text-center flex flex-col items-center gap-3">
               <div class="font-serif text-2xl text-on-surface">{t.settings}</div>
               <p class="text-xs text-secondary m-0">
-                {errorMsg ?? "Loading garden settings..."}
+                {errorMsg ?? t.loadingSettingsLabel}
               </p>
               <button
                 type="button"
                 onClick={() => void refreshAll()}
                 class="px-3.5 py-1.5 rounded-md bg-primary text-on-primary text-xs font-medium cursor-pointer"
               >
-                Retry
+                {t.retryLabel}
               </button>
             </div>
           )
@@ -430,31 +452,31 @@ export function App() {
             <h2 class="font-serif text-2xl text-on-surface m-0">{t.registerProject}</h2>
             <input
               required
-              placeholder="Project title (e.g. Genesis)"
+              placeholder={t.projectTitlePlaceholder}
               value={projTitle}
               onInput={(e) => setProjTitle((e.currentTarget as HTMLInputElement).value)}
               class="bg-surface-lowest border border-hairline rounded-md px-3 py-2 text-xs text-on-surface"
             />
             <input
-              placeholder="Canonical slug (optional)"
+              placeholder={t.projectSlugPlaceholder}
               value={projSlug}
               onInput={(e) => setProjSlug((e.currentTarget as HTMLInputElement).value)}
               class="bg-surface-lowest border border-hairline rounded-md px-3 py-2 font-mono text-xs text-on-surface"
             />
             <input
-              placeholder="Git remote URL (optional for local repo)"
+              placeholder={t.projectRemotePlaceholder}
               value={projRemote}
               onInput={(e) => setProjRemote((e.currentTarget as HTMLInputElement).value)}
               class="bg-surface-lowest border border-hairline rounded-md px-3 py-2 font-mono text-xs text-on-surface"
             />
             <input
-              placeholder="Monorepo subpath (optional)"
+              placeholder={t.projectSubpathPlaceholder}
               value={projSubpath}
               onInput={(e) => setProjSubpath((e.currentTarget as HTMLInputElement).value)}
               class="bg-surface-lowest border border-hairline rounded-md px-3 py-2 font-mono text-xs text-on-surface"
             />
             <input
-              placeholder="Short summary"
+              placeholder={t.projectSummaryPlaceholder}
               value={projSummary}
               onInput={(e) => setProjSummary((e.currentTarget as HTMLInputElement).value)}
               class="bg-surface-lowest border border-hairline rounded-md px-3 py-2 text-xs text-on-surface"
@@ -465,7 +487,7 @@ export function App() {
                 onClick={() => setShowRegisterModal(false)}
                 class="px-3 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-on-surface cursor-pointer"
               >
-                Cancel
+                {t.cancelLabel}
               </button>
               <button
                 type="submit"

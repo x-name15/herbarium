@@ -1,6 +1,7 @@
 import {
   EPageType,
   EUnderstandingLevel,
+  ICreateRequestedNoteInput,
   IDesktopStatus,
   IHealthResponse,
   IPageDetail,
@@ -9,6 +10,7 @@ import {
   IRelationProposal,
   IRelationTypeDef,
   ISearchResult,
+  ISkillTarget,
   IUserSettings,
   TApiError,
 } from "../models";
@@ -227,6 +229,45 @@ export async function resetAgentInstructions(): Promise<{
  */
 export function getEventsStreamUrl(): string {
   return `${apiBaseUrl}/api/v1/events`;
+}
+
+/**
+ * Fetches the embedded portable SKILL.md and supported coding-agent install paths.
+ *
+ * @returns Portable skill markdown and list of {@link ISkillTarget} destinations.
+ */
+export function fetchAgentSkill(): Promise<{ skill: string; targets: ISkillTarget[] }> {
+  return requestJson<{ skill: string; targets: ISkillTarget[] }>("/api/v1/agents/skill");
+}
+
+/**
+ * Installs the embedded Herbarium skill into a supported coding agent's global directory.
+ *
+ * @param target - Target agent ID (`antigravity`, `claude`, `cursor`, or `codex`).
+ * @returns Installed file path metadata.
+ */
+export function installAgentSkill(
+  target: string
+): Promise<{ target: string; label: string; installed_path: string }> {
+  return requestJson<{ target: string; label: string; installed_path: string }>(
+    "/api/v1/agents/skill/install",
+    {
+      method: "POST",
+      body: JSON.stringify({ target }),
+    }
+  );
+}
+
+/**
+ * Creates a new requested note (optionally containing Mermaid or PlantUML diagrams).
+ *
+ * @param input - {@link ICreateRequestedNoteInput}.
+ */
+export async function createRequestedNote(input: ICreateRequestedNoteInput): Promise<void> {
+  await requestJson("/api/v1/requested-notes", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
 }
 
 /**

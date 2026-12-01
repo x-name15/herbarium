@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/x-name15/herbarium/internal/agents"
 	"github.com/x-name15/herbarium/internal/config"
 	"github.com/x-name15/herbarium/internal/server"
 	"github.com/x-name15/herbarium/internal/service"
@@ -36,6 +37,8 @@ func run(args []string) error {
 		return runInit(args[1:])
 	case "rebuild-index":
 		return runRebuildIndex(args[1:])
+	case "install-skill":
+		return runInstallSkill(args[1:])
 	case "version", "--version", "-v":
 		fmt.Println(version.Info())
 		return nil
@@ -138,6 +141,18 @@ func runRebuildIndex(args []string) error {
 	return nil
 }
 
+func runInstallSkill(args []string) error {
+	if len(args) == 0 {
+		return errors.New("usage: herbarium install-skill <antigravity|claude|cursor|codex>")
+	}
+	installed, err := agents.InstallSkill(args[0])
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Installed Herbarium skill for %s at %s\n", installed.Label, installed.Path)
+	return nil
+}
+
 func usageError() error {
-	return errors.New("usage: herbarium <serve|init|rebuild-index|version> [flags]")
+	return errors.New("usage: herbarium <serve|init|rebuild-index|install-skill|version> [flags]")
 }

@@ -116,6 +116,24 @@ export interface ITranslations {
   settingsSecDiagrams: string;
   settingsMermaidLabel: string;
   settingsPlantUmlLabel: string;
+  newRequestedNote: string;
+  requestedNoteTitlePlaceholder: string;
+  requestedNoteBodyPlaceholder: string;
+  insertMermaidTemplate: string;
+  linkedEntitiesTitle: string;
+  createNoteLabel: string;
+  installSkillTitle: string;
+  installSkillDesc: string;
+  installLabel: string;
+  installedAtLabel: (path: string) => string;
+  copySkillLabel: string;
+  retryLabel: string;
+  loadingSettingsLabel: string;
+  projectTitlePlaceholder: string;
+  projectSlugPlaceholder: string;
+  projectRemotePlaceholder: string;
+  projectSubpathPlaceholder: string;
+  projectSummaryPlaceholder: string;
   pageTypeName: (t: EPageType) => string;
   trustLabelText: (l: ETrustLabel) => string;
   levelText: (l: EUnderstandingLevel) => string;
@@ -246,8 +264,26 @@ const EN: ITranslations = {
   settingsProjectLevelsTitle: "Enable understanding levels on Projects",
   settingsProjectLevelsDesc: "Tracks new / seen / understood / mastered on project pages too.",
   settingsSecDiagrams: "6. Diagrams",
-  settingsMermaidLabel: "Enable local Mermaid rendering (v0.2)",
+  settingsMermaidLabel: "Enable local offline Mermaid rendering",
   settingsPlantUmlLabel: "Optional Local PlantUML Renderer URL",
+  newRequestedNote: "New Requested Note",
+  requestedNoteTitlePlaceholder: "Note title (e.g. Auth Flow Architecture)",
+  requestedNoteBodyPlaceholder: "Write Markdown or paste a ```mermaid / ```plantuml diagram block...",
+  insertMermaidTemplate: "Insert Mermaid diagram",
+  linkedEntitiesTitle: "Linked Pages",
+  createNoteLabel: "Create Note",
+  installSkillTitle: "Automatic Agent Skill (SKILL.md)",
+  installSkillDesc: "Install a lightweight global skill so your coding agent detects and uses Herbarium automatically.",
+  installLabel: "Install",
+  installedAtLabel: (path) => `Installed at ${path}`,
+  copySkillLabel: "Copy SKILL.md",
+  retryLabel: "Retry",
+  loadingSettingsLabel: "Loading garden settings...",
+  projectTitlePlaceholder: "Project title (e.g. Genesis)",
+  projectSlugPlaceholder: "Canonical slug (optional)",
+  projectRemotePlaceholder: "Git remote URL (optional for local repo)",
+  projectSubpathPlaceholder: "Monorepo subpath (optional)",
+  projectSummaryPlaceholder: "Short summary",
   pageTypeName: (pt) => {
     const map: Record<EPageType, string> = {
       [EPageType.Project]: "Project",
@@ -388,8 +424,26 @@ const ES: ITranslations = {
   settingsProjectLevelsTitle: "Activar niveles de entendimiento en Proyectos",
   settingsProjectLevelsDesc: "Registra nuevo / visto / entendido / dominado también en páginas de proyectos.",
   settingsSecDiagrams: "6. Diagramas",
-  settingsMermaidLabel: "Activar renderizado local de Mermaid (v0.2)",
+  settingsMermaidLabel: "Activar renderizado local offline de Mermaid",
   settingsPlantUmlLabel: "URL opcional de renderizador local de PlantUML",
+  newRequestedNote: "Nueva nota solicitada",
+  requestedNoteTitlePlaceholder: "Título de la nota (ej. Flujo de autenticación)",
+  requestedNoteBodyPlaceholder: "Escribe Markdown o pega un bloque ```mermaid / ```plantuml...",
+  insertMermaidTemplate: "Insertar diagrama Mermaid",
+  linkedEntitiesTitle: "Páginas enlazadas",
+  createNoteLabel: "Crear nota",
+  installSkillTitle: "Skill automática para agentes (SKILL.md)",
+  installSkillDesc: "Instala una skill global ligera para que tu agente de código detecte y use Herbarium automáticamente.",
+  installLabel: "Instalar",
+  installedAtLabel: (path) => `Instalado en ${path}`,
+  copySkillLabel: "Copiar SKILL.md",
+  retryLabel: "Reintentar",
+  loadingSettingsLabel: "Cargando ajustes del jardín...",
+  projectTitlePlaceholder: "Título del proyecto (ej. Genesis)",
+  projectSlugPlaceholder: "Slug canónico (opcional)",
+  projectRemotePlaceholder: "URL remota de Git (opcional para repo local)",
+  projectSubpathPlaceholder: "Subruta de monorepo (opcional)",
+  projectSummaryPlaceholder: "Resumen breve",
   pageTypeName: (pt) => {
     const map: Record<EPageType, string> = {
       [EPageType.Project]: "Proyecto",

@@ -15,6 +15,9 @@ type TPageDetailViewProps = {
   t: ITranslations;
   detail: IPageDetail;
   projectLevelsEnabled: boolean;
+  mermaidEnabled: boolean;
+  plantUmlUrl?: string;
+  resolvedTheme: "light" | "dark";
   onBack: () => void;
   onNavigateSlug: (slug: string) => void;
   onMarkReviewed: (slug: string) => Promise<void>;
@@ -91,6 +94,9 @@ export function PageDetailView({
   t,
   detail,
   projectLevelsEnabled,
+  mermaidEnabled,
+  plantUmlUrl,
+  resolvedTheme,
   onBack,
   onNavigateSlug,
   onMarkReviewed,
@@ -271,7 +277,12 @@ export function PageDetailView({
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div class="lg:col-span-8 flex flex-col gap-5">
           <article class="bg-surface-low border border-hairline rounded-xl p-6">
-            <MarkdownView content={page.body} />
+            <MarkdownView
+              content={page.body}
+              mermaidEnabled={mermaidEnabled}
+              plantUmlUrl={plantUmlUrl}
+              resolvedTheme={resolvedTheme}
+            />
           </article>
 
           {detail.usages && detail.usages.length > 0 && (
@@ -341,6 +352,31 @@ export function PageDetailView({
         </div>
 
         <aside class="lg:col-span-4 flex flex-col gap-4">
+          {/* Linked Entities Card (for requested notes / notes) */}
+          {((page.linked_projects && page.linked_projects.length > 0) ||
+            (page.linked_technologies && page.linked_technologies.length > 0) ||
+            (page.linked_concepts && page.linked_concepts.length > 0)) && (
+            <section class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-2.5">
+              <h3 class="font-serif text-lg text-on-surface m-0">{t.linkedEntitiesTitle}</h3>
+              <div class="flex flex-wrap gap-1.5">
+                {[
+                  ...(page.linked_projects ?? []),
+                  ...(page.linked_technologies ?? []),
+                  ...(page.linked_concepts ?? []),
+                ].map((linkedSlug) => (
+                  <button
+                    key={linkedSlug}
+                    type="button"
+                    onClick={() => onNavigateSlug(linkedSlug)}
+                    class="px-2 py-1 rounded bg-surface-lowest border border-hairline hover:border-primary font-mono text-xs text-primary cursor-pointer"
+                  >
+                    {linkedSlug}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* Relations Card: always shown for Technologies, or on Projects/Concepts when populated */}
           {(page.type === EPageType.Technology ||
             (page.relations && page.relations.length > 0) ||

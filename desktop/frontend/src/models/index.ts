@@ -104,6 +104,7 @@ export type TWorkspaceRoute =
   | "projects"
   | "technologies"
   | "concepts"
+  | "requested-notes"
   | "search"
   | "proposals"
   | "settings";
@@ -185,6 +186,9 @@ export interface IPage {
   project?: string;
   target?: string;
   decisions?: IDecision[];
+  linked_projects?: string[];
+  linked_technologies?: string[];
+  linked_concepts?: string[];
   body: string;
 }
 
@@ -334,6 +338,27 @@ export interface IRegisterProjectInput {
   remote?: string;
   subpath?: string;
   summary?: string;
+}
+
+/**
+ * Input payload for POST /api/v1/requested-notes.
+ */
+export interface ICreateRequestedNoteInput {
+  title: string;
+  slug?: string;
+  body: string;
+  linked_projects?: string[];
+  linked_technologies?: string[];
+  linked_concepts?: string[];
+}
+
+/**
+ * Supported coding agent target for one-click Herbarium skill installation.
+ */
+export interface ISkillTarget {
+  id: string;
+  label: string;
+  path: string;
 }
 
 /**

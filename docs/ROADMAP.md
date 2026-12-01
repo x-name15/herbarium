@@ -5,7 +5,7 @@
 | Version | Focus | Status |
 | --- | --- | --- |
 | `0.1.x` | Core garden, SQLite state + FTS5 index, unified rules, 10 MCP tools, HTTP API, Wails desktop app (Light/Dark + tray + NSIS installer) | Released |
-| `0.2.0` | Requested notes UI and Mermaid / optional local PlantUML diagram viewers | Planned |
+| `0.2.0` | Requested notes UI, offline Mermaid & optional local PlantUML diagram viewers, and agent skill installer | Released |
 | `0.3.0` | Free-form user notes area (`notes/`) | Planned |
 | `0.4.0` | Interactive navigable relationship map filterable by project | Planned |
 | Later | Automated agent verification mode, optional project-level understanding setting, dedicated ticket entity if needed | Deferred |

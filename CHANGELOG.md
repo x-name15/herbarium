@@ -4,6 +4,20 @@ All notable changes to Herbarium are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-01 — Requested notes UI, offline Mermaid & local PlantUML diagrams, and agent skill installer
+
+### Added
+- **Requested Notes workspace (`Notas solicitadas`):** Unlocked sidebar navigation with live SSE counter, `RequestedNotesView` (search, trust filter, linked pages selector, and **New Requested Note** modal with Mermaid starter button), clickable linked entity chips in `PageDetailView`, and `POST /api/v1/requested-notes`.
+- **100% offline Mermaid diagram viewer (`DiagramBlock.tsx`):** Local bundled `mermaid` rendering inside `MarkdownView` with Light/Dark botanical theme alignment, **Diagram / Source** toggle, copy button, and fullscreen zoom lightbox (enabled by default).
+- **Optional local PlantUML renderer:** Renders `` ```plantuml `` blocks via standard deflate+base64 encoding against the user's configured `diagrams.plantuml_renderer_url`, with graceful raw-source fallback.
+- **One-click Agent Skill installer (`SKILL.md`):** Added `GET /api/v1/agents/skill`, `POST /api/v1/agents/skill/install`, CLI `herbarium install-skill <antigravity|claude|cursor|codex>`, and an in-app installer card in **Settings -> Agents & Verification**.
+
+### Changed
+- Injected the garden's active `ui_language` (`es` / `en`) into MCP `ServerOptions.Instructions` and `get_project_context` responses so coding agents automatically write notes, titles, and decisions in the user's configured language.
+- Localized auto-generated usage page titles/bodies (`"%s usa %s"` / `"Cómo %s usa %s."` in Spanish) and completed the `es`/`en` Spanglish cleanup across modals, loading states, and Settings labels.
+
+---
+
 ## [0.1.5] - 2026-12-01 — Rich Markdown rendering, technology categories, and portable agent skill
 
 ### Added

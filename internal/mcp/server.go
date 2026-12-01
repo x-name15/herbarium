@@ -16,6 +16,12 @@ import (
 // NewServer constructs an MCP server wired to Herbarium's unified service layer.
 func NewServer(svc *service.Service) *sdkmcp.Server {
 	instructions, _, _ := svc.AgentInstructions()
+	lang := svc.Settings().UILanguage
+	if lang == "es" {
+		instructions += "\n\n## Active Garden Language\nWrite all page titles, bodies, decision explanations, and relation reasons in **Spanish (`es`)**."
+	} else {
+		instructions += "\n\n## Active Garden Language\nWrite all page titles, bodies, decision explanations, and relation reasons in **English (`en`)**."
+	}
 	srv := sdkmcp.NewServer(
 		&sdkmcp.Implementation{
 			Name:    "herbarium",

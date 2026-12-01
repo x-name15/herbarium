@@ -44,6 +44,7 @@ type PageDetail struct {
 // ProjectContext is the isolated knowledge payload for one registered project.
 type ProjectContext struct {
 	Registered       bool                    `json:"registered"`
+	UILanguage       config.UILanguage       `json:"ui_language"`
 	Entry            *registry.Entry         `json:"entry,omitempty"`
 	Project          *model.Page             `json:"project,omitempty"`
 	Usages           []model.Page            `json:"usages,omitempty"`
@@ -297,7 +298,11 @@ func (s *Service) RegisterProject(req RegisterProjectInput) (registry.Entry, mod
 	today := s.now().Format("2006-01-02")
 	summary := strings.TrimSpace(req.Summary)
 	if summary == "" {
-		summary = fmt.Sprintf("Project %s registered in Herbarium.", title)
+		if s.cfg.UILanguage == config.LangSpanish {
+			summary = fmt.Sprintf("Proyecto %s registrado en Herbarium.", title)
+		} else {
+			summary = fmt.Sprintf("Project %s registered in Herbarium.", title)
+		}
 	}
 	page := model.Page{
 		Type:       model.PageTypeProject,
@@ -341,6 +346,7 @@ func (s *Service) GetProjectContext(projectRef, subpath string) (ProjectContext,
 	if !ok {
 		return ProjectContext{
 			Registered: false,
+			UILanguage: s.cfg.UILanguage,
 			Message:    "Project is not registered in this garden yet. Nothing known about it.",
 		}, nil
 	}
@@ -349,6 +355,7 @@ func (s *Service) GetProjectContext(projectRef, subpath string) (ProjectContext,
 	if err != nil {
 		return ProjectContext{
 			Registered: true,
+			UILanguage: s.cfg.UILanguage,
 			Entry:      &entry,
 			Message:    "Project is registered but has no documented pages yet.",
 		}, nil
@@ -376,6 +383,7 @@ func (s *Service) GetProjectContext(projectRef, subpath string) (ProjectContext,
 
 	return ProjectContext{
 		Registered:       true,
+		UILanguage:       s.cfg.UILanguage,
 		Entry:            &entry,
 		Project:          &projPage,
 		Usages:           usages,
@@ -894,13 +902,19 @@ func (s *Service) RecordDecision(actor ActorKind, req RecordDecisionInput) (mode
 			reviewedBy = ""
 		}
 		body := strings.TrimSpace(req.UsageBody)
-		if body == "" {
+		usageTitle := fmt.Sprintf("%s uses %s", projPage.Title, targetPage.Title)
+		if s.cfg.UILanguage == config.LangSpanish {
+			usageTitle = fmt.Sprintf("%s usa %s", projPage.Title, targetPage.Title)
+			if body == "" {
+				body = fmt.Sprintf("Cómo %s usa %s.", projPage.Title, targetPage.Title)
+			}
+		} else if body == "" {
 			body = fmt.Sprintf("How %s uses %s.", projPage.Title, targetPage.Title)
 		}
 		usagePage = model.Page{
 			Type:       model.PageTypeUsage,
 			Slug:       usageSlug,
-			Title:      fmt.Sprintf("%s uses %s", projPage.Title, targetPage.Title),
+			Title:      usageTitle,
 			Author:     author,
 			Review:     review,
 			ReviewedBy: reviewedBy,
