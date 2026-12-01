@@ -32,9 +32,17 @@ type TSettingsViewProps = {
   onGardenChanged?: () => Promise<void>;
 };
 
+const WEBHOOK_EVENT_OPTIONS = [
+  "page_created",
+  "page_updated",
+  "page_deleted",
+  "decision_recorded",
+  "proposal_created",
+  "requested_note_created",
+] as const;
+
 /**
- * Six-section Notion-style Settings panel localized in English and Spanish:
- * Appearance & Language, App & MCP, Garden & Data, Agents & Verification, Learning, Diagrams.
+ * Eight-section Notion-style Settings panel localized in English and Spanish.
  *
  * @param props - Current settings, garden metadata, and persistence callback.
  * @returns Settings view element.
@@ -272,13 +280,38 @@ export function SettingsView({
 
   return (
     <form onSubmit={handleSave} class="max-w-4xl mx-auto px-6 py-7 flex flex-col gap-6">
-      <header class="pb-4 border-b border-hairline">
-        <div class="font-mono text-[11px] text-secondary mb-1">.herbarium/config.yaml</div>
-        <h1 class="font-serif text-4xl font-normal text-on-surface m-0">{t.settings}</h1>
+      <header class="pb-4 border-b border-hairline flex flex-col gap-3">
+        <div>
+          <div class="font-mono text-[11px] text-secondary mb-1">.herbarium/config.yaml</div>
+          <h1 class="font-serif text-4xl font-normal text-on-surface m-0">{t.settings}</h1>
+        </div>
+        <nav class="flex flex-wrap gap-1.5">
+          {[
+            { id: "sec-appearance", label: t.settingsSecAppearance },
+            { id: "sec-mcp", label: t.settingsSecDesktopMcp },
+            { id: "sec-garden", label: t.settingsSecGardenData },
+            { id: "sec-agents", label: t.settingsSecAgentsVerif },
+            { id: "sec-learning", label: t.settingsSecLearning },
+            { id: "sec-diagrams", label: t.settingsSecDiagrams },
+            { id: "sec-webhooks", label: t.settingsSecWebhooks },
+            { id: "sec-updates", label: t.settingsSecUpdates },
+          ].map((sec) => (
+            <button
+              key={sec.id}
+              type="button"
+              onClick={() =>
+                document.getElementById(sec.id)?.scrollIntoView({ behavior: "smooth" })
+              }
+              class="px-2.5 py-1 rounded-md bg-surface-low border border-hairline hover:border-primary text-[11px] font-mono text-on-surface-variant hover:text-primary cursor-pointer transition-colors"
+            >
+              {sec.label}
+            </button>
+          ))}
+        </nav>
       </header>
 
       {/* 1. Appearance & Language */}
-      <section class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-4">
+      <section id="sec-appearance" class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-4">
         <h2 class="font-serif text-2xl text-on-surface m-0">{t.settingsSecAppearance}</h2>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="bg-surface-lowest border border-hairline rounded-lg p-3.5">
@@ -348,7 +381,7 @@ export function SettingsView({
       </section>
 
       {/* 2. App & MCP */}
-      <section class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-4">
+      <section id="sec-mcp" class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-4">
         <h2 class="font-serif text-2xl text-on-surface m-0">{t.settingsSecDesktopMcp}</h2>
         <div class="bg-surface-lowest border border-hairline rounded-lg p-3.5 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -394,152 +427,10 @@ export function SettingsView({
             }
           />
         </label>
-
-        <div class="bg-surface-lowest border border-hairline rounded-lg p-3.5 flex flex-col gap-3 text-xs">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-2 font-mono">
-              <span class="text-on-surface">Herbarium v{currentVersion}</span>
-              {updateStatus?.kind === "up_to_date" && (
-                <span class="text-primary">· {t.upToDateLabel(currentVersion)}</span>
-              )}
-              {updateStatus?.kind === "available" && (
-                <a
-                  href={updateStatus.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  class="text-tertiary underline inline-flex items-center gap-1"
-                >
-                  <span>{t.updateAvailableLabel(updateStatus.latestTag ?? "")}</span>
-                  <span class="material-symbols-outlined text-[13px]">open_in_new</span>
-                </a>
-              )}
-              {updateStatus?.kind === "offline" && (
-                <span class="text-secondary">· {t.updatesOfflineLabel}</span>
-              )}
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <div class="inline-flex rounded-md border border-hairline bg-surface-container p-0.5 text-[11px]">
-                {(
-                  [
-                    { id: "stable", label: t.channelStable },
-                    { id: "prerelease", label: t.channelPrerelease },
-                  ] as const
-                ).map((ch) => (
-                  <button
-                    key={ch.id}
-                    type="button"
-                    onClick={() => {
-                      setUpdateStatus(null);
-                      setDraft({
-                        ...draft,
-                        desktop: { ...draft.desktop, update_channel: ch.id },
-                      });
-                    }}
-                    class={`px-2.5 py-0.5 rounded cursor-pointer ${
-                      updateChannel === ch.id
-                        ? "bg-primary text-on-primary font-medium"
-                        : "text-on-surface-variant"
-                    }`}
-                  >
-                    {ch.label}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                disabled={checkingUpdate}
-                onClick={() => void handleCheckUpdates()}
-                class="px-3 py-1 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary disabled:opacity-50 cursor-pointer"
-              >
-                {checkingUpdate ? t.checkingUpdatesLabel : t.checkUpdatesLabel}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Optional Outbound Webhooks (n8n / local automation) */}
-        <div class="bg-surface-lowest border border-hairline rounded-lg p-3.5 flex flex-col gap-3 text-xs">
-          <div>
-            <div class="font-medium text-on-surface">{t.webhooksTitle}</div>
-            <div class="text-[11px] text-secondary mt-0.5">{t.webhooksDesc}</div>
-          </div>
-          <div class="flex flex-wrap gap-2">
-            <input
-              type="url"
-              placeholder={t.webhookUrlPlaceholder}
-              value={newWebhookUrl}
-              onInput={(e) => setNewWebhookUrl((e.currentTarget as HTMLInputElement).value)}
-              class="flex-1 min-w-[220px] bg-surface border border-hairline rounded-md px-3 py-1.5 font-mono text-xs text-on-surface focus:outline-none focus:border-primary"
-            />
-            <button
-              type="button"
-              onClick={handleAddWebhook}
-              class="px-3 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary cursor-pointer"
-            >
-              {t.addWebhookLabel}
-            </button>
-          </div>
-          {(draft.webhooks ?? []).length > 0 && (
-            <div class="flex flex-col gap-1.5">
-              {(draft.webhooks ?? []).map((wh, idx) => (
-                <div
-                  key={`${wh.url}-${idx}`}
-                  class="flex items-center justify-between gap-2 bg-surface border border-hairline rounded-md px-3 py-1.5 font-mono text-[11px]"
-                >
-                  <label class="flex items-center gap-2 min-w-0 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={wh.enabled}
-                      onChange={(e) => {
-                        const next = [...(draft.webhooks ?? [])];
-                        next[idx] = {
-                          ...wh,
-                          enabled: (e.currentTarget as HTMLInputElement).checked,
-                        };
-                        setDraft({ ...draft, webhooks: next });
-                      }}
-                    />
-                    <span class="truncate text-on-surface">{wh.url}</span>
-                  </label>
-                  <div class="flex items-center gap-2 shrink-0">
-                    {webhookTestResults[idx] && (
-                      <span
-                        class={`text-[10px] ${
-                          webhookTestResults[idx].startsWith("✓")
-                            ? "text-primary"
-                            : "text-tertiary"
-                        }`}
-                      >
-                        {webhookTestResults[idx]}
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => void handleTestWebhook(idx, wh.url)}
-                      class="px-2 py-0.5 rounded bg-surface-container border border-hairline text-[10px] text-on-surface hover:border-primary cursor-pointer"
-                    >
-                      {t.testWebhookLabel}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = (draft.webhooks ?? []).filter((_, i) => i !== idx);
-                        setDraft({ ...draft, webhooks: next });
-                      }}
-                      class="text-secondary hover:text-error cursor-pointer bg-transparent border-0 text-[11px]"
-                    >
-                      {t.removeLabel}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
       </section>
 
       {/* 3. Garden & Data */}
-      <section class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-4">
+      <section id="sec-garden" class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-4">
         <h2 class="font-serif text-2xl text-on-surface m-0">{t.settingsSecGardenData}</h2>
         <div class="bg-surface-lowest border border-hairline rounded-lg p-3.5 flex flex-wrap items-center justify-between gap-3">
           <span class="font-mono text-xs text-on-surface break-all">{gardenDir}</span>
@@ -591,7 +482,7 @@ export function SettingsView({
       </section>
 
       {/* 4. Agents & Verification */}
-      <section class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-4">
+      <section id="sec-agents" class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-4">
         <h2 class="font-serif text-2xl text-on-surface m-0">{t.settingsSecAgentsVerif}</h2>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <button
@@ -800,7 +691,7 @@ export function SettingsView({
       </section>
 
       {/* 5. Learning */}
-      <section class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-3">
+      <section id="sec-learning" class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-3">
         <h2 class="font-serif text-2xl text-on-surface m-0">{t.settingsSecLearning}</h2>
         <label class="flex items-center justify-between bg-surface-lowest border border-hairline rounded-lg p-3.5 text-xs cursor-pointer">
           <div>
@@ -821,7 +712,7 @@ export function SettingsView({
       </section>
 
       {/* 6. Diagrams */}
-      <section class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-4">
+      <section id="sec-diagrams" class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-4">
         <h2 class="font-serif text-2xl text-on-surface m-0">{t.settingsSecDiagrams}</h2>
         <label class="flex items-center justify-between bg-surface-lowest border border-hairline rounded-lg p-3.5 text-xs cursor-pointer">
           <span class="text-on-surface font-medium">{t.settingsMermaidLabel}</span>
@@ -859,6 +750,202 @@ export function SettingsView({
           />
           <span class="text-[11px] text-secondary leading-snug">{t.settingsPlantUmlHint}</span>
         </label>
+      </section>
+
+      {/* 7. Webhooks & Automation */}
+      <section id="sec-webhooks" class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-4">
+        <h2 class="font-serif text-2xl text-on-surface m-0">{t.settingsSecWebhooks}</h2>
+        <div class="bg-surface-lowest border border-hairline rounded-lg p-3.5 flex flex-col gap-3 text-xs">
+          <div>
+            <div class="font-medium text-on-surface">{t.webhooksTitle}</div>
+            <div class="text-[11px] text-secondary mt-0.5">{t.webhooksDesc}</div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <input
+              type="url"
+              placeholder={t.webhookUrlPlaceholder}
+              value={newWebhookUrl}
+              onInput={(e) => setNewWebhookUrl((e.currentTarget as HTMLInputElement).value)}
+              class="flex-1 min-w-[220px] bg-surface border border-hairline rounded-md px-3 py-1.5 font-mono text-xs text-on-surface focus:outline-none focus:border-primary"
+            />
+            <button
+              type="button"
+              onClick={handleAddWebhook}
+              class="px-3 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary cursor-pointer"
+            >
+              {t.addWebhookLabel}
+            </button>
+          </div>
+          {(draft.webhooks ?? []).length > 0 && (
+            <div class="flex flex-col gap-2">
+              {(draft.webhooks ?? []).map((wh, idx) => {
+                const selectedEvents = wh.events ?? [];
+                const toggleWebhookEvent = (evName: string) => {
+                  const next = [...(draft.webhooks ?? [])];
+                  const cur = next[idx].events ?? [];
+                  const updated = cur.includes(evName)
+                    ? cur.filter((e) => e !== evName)
+                    : [...cur, evName];
+                  next[idx] = { ...wh, events: updated };
+                  setDraft({ ...draft, webhooks: next });
+                };
+                return (
+                  <div
+                    key={`${wh.url}-${idx}`}
+                    class="flex flex-col gap-2 bg-surface border border-hairline rounded-md px-3 py-2 font-mono text-[11px]"
+                  >
+                    <div class="flex items-center justify-between gap-2">
+                      <label class="flex items-center gap-2 min-w-0 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={wh.enabled}
+                          onChange={(e) => {
+                            const next = [...(draft.webhooks ?? [])];
+                            next[idx] = {
+                              ...wh,
+                              enabled: (e.currentTarget as HTMLInputElement).checked,
+                            };
+                            setDraft({ ...draft, webhooks: next });
+                          }}
+                        />
+                        <span class="truncate text-on-surface">{wh.url}</span>
+                      </label>
+                      <div class="flex items-center gap-2 shrink-0">
+                        {webhookTestResults[idx] && (
+                          <span
+                            class={`text-[10px] ${
+                              webhookTestResults[idx].startsWith("✓")
+                                ? "text-primary"
+                                : "text-tertiary"
+                            }`}
+                          >
+                            {webhookTestResults[idx]}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => void handleTestWebhook(idx, wh.url)}
+                          class="px-2 py-0.5 rounded bg-surface-container border border-hairline text-[10px] text-on-surface hover:border-primary cursor-pointer"
+                        >
+                          {t.testWebhookLabel}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = (draft.webhooks ?? []).filter((_, i) => i !== idx);
+                            setDraft({ ...draft, webhooks: next });
+                          }}
+                          class="text-secondary hover:text-error cursor-pointer bg-transparent border-0 text-[11px]"
+                        >
+                          {t.removeLabel}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1 pt-1 border-t border-hairline/60">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = [...(draft.webhooks ?? [])];
+                          next[idx] = { ...wh, events: [] };
+                          setDraft({ ...draft, webhooks: next });
+                        }}
+                        class={`px-1.5 py-0.5 rounded text-[10px] cursor-pointer ${
+                          selectedEvents.length === 0
+                            ? "bg-primary-soft text-primary border border-primary/30"
+                            : "bg-surface-container text-secondary"
+                        }`}
+                      >
+                        {t.webhookAllEvents}
+                      </button>
+                      {WEBHOOK_EVENT_OPTIONS.map((evName) => {
+                        const active = selectedEvents.includes(evName);
+                        return (
+                          <button
+                            key={evName}
+                            type="button"
+                            onClick={() => toggleWebhookEvent(evName)}
+                            class={`px-1.5 py-0.5 rounded text-[10px] cursor-pointer ${
+                              active
+                                ? "bg-primary-soft text-primary border border-primary/30"
+                                : "bg-surface-container text-secondary hover:text-on-surface"
+                            }`}
+                          >
+                            {evName}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 8. Updates & About */}
+      <section id="sec-updates" class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-4">
+        <h2 class="font-serif text-2xl text-on-surface m-0">{t.settingsSecUpdates}</h2>
+        <div class="bg-surface-lowest border border-hairline rounded-lg p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="flex flex-wrap items-center gap-2 font-mono">
+            <span class="text-on-surface">Herbarium v{currentVersion}</span>
+            {updateStatus?.kind === "up_to_date" && (
+              <span class="text-primary">· {t.upToDateLabel(currentVersion)}</span>
+            )}
+            {updateStatus?.kind === "available" && (
+              <a
+                href={updateStatus.url}
+                target="_blank"
+                rel="noreferrer"
+                class="text-tertiary underline inline-flex items-center gap-1"
+              >
+                <span>{t.updateAvailableLabel(updateStatus.latestTag ?? "")}</span>
+                <span class="material-symbols-outlined text-[13px]">open_in_new</span>
+              </a>
+            )}
+            {updateStatus?.kind === "offline" && (
+              <span class="text-secondary">· {t.updatesOfflineLabel}</span>
+            )}
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-md border border-hairline bg-surface-container p-0.5 text-[11px]">
+              {(
+                [
+                  { id: "stable", label: t.channelStable },
+                  { id: "prerelease", label: t.channelPrerelease },
+                ] as const
+              ).map((ch) => (
+                <button
+                  key={ch.id}
+                  type="button"
+                  onClick={() => {
+                    setUpdateStatus(null);
+                    setDraft({
+                      ...draft,
+                      desktop: { ...draft.desktop, update_channel: ch.id },
+                    });
+                  }}
+                  class={`px-2.5 py-0.5 rounded cursor-pointer ${
+                    updateChannel === ch.id
+                      ? "bg-primary text-on-primary font-medium"
+                      : "text-on-surface-variant"
+                  }`}
+                >
+                  {ch.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              disabled={checkingUpdate}
+              onClick={() => void handleCheckUpdates()}
+              class="px-3 py-1 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary disabled:opacity-50 cursor-pointer"
+            >
+              {checkingUpdate ? t.checkingUpdatesLabel : t.checkUpdatesLabel}
+            </button>
+          </div>
+        </div>
       </section>
 
       <div class="sticky bottom-4 bg-surface-low border border-hairline rounded-xl px-5 py-3 flex items-center justify-between shadow-lg">

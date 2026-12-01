@@ -695,6 +695,25 @@ func (s *Service) UpdatePage(actor ActorKind, req UpdatePageInput) (model.Page, 
 	return page, nil
 }
 
+// DeletePage removes a page's Markdown file and derived index entries, emitting a live page_deleted event.
+func (s *Service) DeletePage(slug string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	page, err := s.garden.FindPageBySlug(slug)
+	if err != nil {
+		return err
+	}
+	if err := s.garden.DeletePage(page.Type, page.Slug); err != nil {
+		return err
+	}
+	if err := s.index.DeletePage(page.Slug); err != nil {
+		return err
+	}
+	s.emitEvent("page_deleted", page.Slug)
+	return nil
+}
+
 // MarkReviewed marks a page as reviewed by the user or a named verification agent.
 func (s *Service) MarkReviewed(slug, reviewedBy string) (model.Page, error) {
 	s.mu.Lock()

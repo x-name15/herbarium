@@ -18,6 +18,7 @@ import { getTranslations } from "./i18n";
 import {
   approveProposal,
   createRequestedNote,
+  deletePage,
   fetchDesktopStatus,
   fetchHealth,
   fetchPageDetail,
@@ -381,6 +382,11 @@ export function App() {
             onChangeLevel={async (slug, level: EUnderstandingLevel) => {
               await updateUnderstandingLevel(slug, level);
               await openPage(slug);
+              await refreshAll();
+            }}
+            onDeletePage={async (slug) => {
+              await deletePage(slug);
+              setSelectedDetail(null);
               await refreshAll();
             }}
           />

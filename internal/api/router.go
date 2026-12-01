@@ -36,6 +36,7 @@ func NewHandler(svc *service.Service) http.Handler {
 	mux.HandleFunc("POST /api/v1/requested-notes", h.createRequestedNote)
 	mux.HandleFunc("GET /api/v1/pages/{slug}", h.getPage)
 	mux.HandleFunc("PATCH /api/v1/pages/{slug}", h.updatePage)
+	mux.HandleFunc("DELETE /api/v1/pages/{slug}", h.deletePage)
 	mux.HandleFunc("POST /api/v1/pages/{slug}/review", h.reviewPage)
 	mux.HandleFunc("POST /api/v1/relations", h.linkPages)
 	mux.HandleFunc("POST /api/v1/decisions", h.recordDecision)
@@ -294,6 +295,18 @@ func (h *handler) updatePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, page)
+}
+
+func (h *handler) deletePage(w http.ResponseWriter, r *http.Request) {
+	slug := r.PathValue("slug")
+	if err := h.svc.DeletePage(slug); err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"deleted": true,
+		"slug":    slug,
+	})
 }
 
 func (h *handler) reviewPage(w http.ResponseWriter, r *http.Request) {

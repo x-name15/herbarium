@@ -4,6 +4,18 @@ All notable changes to Herbarium are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.3] - 2026-12-01 — Page deletion, webhook event filters, and Settings quick-jump navigation
+
+### Added
+- **Delete page** support (`DELETE /api/v1/pages/{slug}` + `Service.DeletePage`) with a two-step **Delete / Confirm** button in `PageDetailView` that removes the Markdown file, cleans `index.db`, and broadcasts `page_deleted` over SSE.
+- Per-webhook **event filter chips** (`All events`, `page_created`, `page_updated`, `page_deleted`, `decision_recorded`, `proposal_created`, `requested_note_created`) in **Settings -> 7. Webhooks & Automation**.
+- Quick-jump section navigation pills in the Settings header for instant scrolling across all 8 sections.
+
+### Changed
+- Split **Webhooks & Automation** (`7.`) and **Updates & About** (`8.`) into dedicated Settings sections, keeping **2. Desktop App & MCP Server** focused on the MCP endpoint and system tray.
+
+---
+
 ## [0.2.2] - 2026-12-01 — Community links, Review Queue, stale specimen indicator, outbound webhooks, and update channels
 
 ### Added
