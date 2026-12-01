@@ -1,10 +1,10 @@
-# Herbarium
+# <img src="desktop/build/appicon.png" alt="Herbarium" width="32" align="absmiddle" /> Herbarium
 
 > A living knowledge collection, written by the agent that writes your code.
 
 Herbarium is a local-first, single-user learning notebook that AI coding agents populate while working on your real tickets. It records what technologies and concepts you touch, how each project uses them, and why technical decisions were made — always with explicit sources — so you learn on the go without being left out of the process.
 
-**Current status:** `0.1.0` core backend, hybrid storage, HTTP API, and MCP server ready on `develop`. Desktop UI (Wails + Preact) in design.
+**Current status:** `0.1.x` released with Go core, hybrid storage, HTTP API, MCP server, and Wails desktop app (Light/Dark themes, Windows portable & NSIS installer).
 
 ---
 
@@ -75,7 +75,7 @@ Herbarium uses **Streamable HTTP MCP** (configured by URL, not `command`/`args`)
 }
 ```
 
-See [`docs/agents/MCP-SETUP.md`](docs/agents/MCP-SETUP.md) for Antigravity, Cursor, Windsurf, VS Code, and Claude Code examples, and copy [`docs/agents/AGENTS.md`](docs/agents/AGENTS.md) into your agent instructions.
+See [`docs/agents/MCP-SETUP.md`](docs/agents/MCP-SETUP.md) for Antigravity, Cursor, Windsurf, VS Code, and Claude Code examples. Herbarium also sends its embedded [`internal/agents/AGENTS.md`](internal/agents/AGENTS.md) instructions automatically on MCP initialization (and provides a one-click copy button in Settings).
 
 ---
 
@@ -147,7 +147,7 @@ herbarium/
 - [Page Formats Specification](docs/spec/page-formats.md) — frontmatter schemas and trust labels
 - [MCP Tools Specification](docs/spec/mcp-tools.md) — all 10 initial MCP tools
 - [MCP Setup Guide](docs/agents/MCP-SETUP.md) — client configuration snippets (Antigravity, Cursor, Windsurf, VS Code, Claude Code)
-- [Agent Instructions](docs/agents/AGENTS.md) — low-token 4-step agent protocol
+- [Agent Instructions](internal/agents/AGENTS.md) — embedded low-token 4-step agent protocol
 - [Changelog](CHANGELOG.md) — release history
 - [Contributing](.github/CONTRIBUTING.md)
 

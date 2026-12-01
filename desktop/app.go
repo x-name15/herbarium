@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
 	"os/exec"
 	"runtime"
 	"sync"
+	"time"
 
 	"github.com/getlantern/systray"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
@@ -23,6 +25,7 @@ import (
 // DesktopStatus describes the live desktop launcher and local HTTP/MCP server state.
 type DesktopStatus struct {
 	HasGarden      bool   `json:"has_garden"`
+	Ready          bool   `json:"ready"`
 	GardenDir      string `json:"garden_dir"`
 	APIBaseURL     string `json:"api_base_url"`
 	MCPEndpoint    string `json:"mcp_endpoint"`
@@ -84,7 +87,7 @@ func (a *App) MinimizeToTray() bool {
 	return a.appCfg.MinimizeToTray
 }
 
-// Startup saves the Wails context, launches the system tray icon, and opens any previously configured garden.
+// Startup saves the Wails context, launches the system tray icon, and opens any previously configured garden asynchronously so the window appears immediately.
 func (a *App) Startup(ctx context.Context) {
 	a.mu.Lock()
 	a.ctx = ctx
@@ -94,7 +97,9 @@ func (a *App) Startup(ctx context.Context) {
 	go a.startTray()
 
 	if gardenDir != "" {
-		_ = a.OpenGarden(gardenDir)
+		go func(dir string) {
+			_ = a.OpenGarden(dir)
+		}(gardenDir)
 	}
 }
 
@@ -123,24 +128,32 @@ func (a *App) ShowWindow() {
 	}
 }
 
-// QuitApp exits Herbarium completely, stopping the local MCP server and removing the tray icon.
+// QuitApp exits Herbarium completely, stopping the local MCP server, closing SQLite, and terminating the process cleanly.
 func (a *App) QuitApp() {
 	a.mu.Lock()
 	a.quitting = true
 	ctx := a.ctx
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	a.stopLocked(shutdownCtx)
+	cancel()
 	a.mu.Unlock()
 
 	systray.Quit()
 	if ctx != nil {
 		wailsRuntime.Quit(ctx)
 	}
+	go func() {
+		time.Sleep(500 * time.Millisecond)
+		os.Exit(0)
+	}()
 }
 
 // Shutdown cleanly stops the local HTTP/MCP server and closes SQLite handles.
 func (a *App) Shutdown(ctx context.Context) {
 	a.mu.Lock()
-	defer a.mu.Unlock()
+	a.quitting = true
 	a.stopLocked(ctx)
+	a.mu.Unlock()
 	systray.Quit()
 }
 
@@ -150,7 +163,8 @@ func (a *App) GetStatus() DesktopStatus {
 	defer a.mu.Unlock()
 	baseURL := "http://" + a.appCfg.ListenAddr
 	return DesktopStatus{
-		HasGarden:      a.svc != nil && a.appCfg.GardenDir != "",
+		HasGarden:      a.appCfg.GardenDir != "",
+		Ready:          a.svc != nil && a.srv != nil,
 		GardenDir:      a.appCfg.GardenDir,
 		APIBaseURL:     baseURL,
 		MCPEndpoint:    baseURL + "/mcp",

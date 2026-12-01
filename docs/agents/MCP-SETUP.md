@@ -73,7 +73,7 @@ claude mcp add --transport http herbarium http://127.0.0.1:4321/mcp
 
 ## Agent Instructions
 
-After connecting the MCP server, copy [`docs/agents/AGENTS.md`](AGENTS.md) into your agent's instructions so it follows the low-token 4-step workflow (`get_project_context` -> batched `check_pages` -> create missing -> `record_decision`).
+Herbarium sends its embedded [`internal/agents/AGENTS.md`](../../internal/agents/AGENTS.md) instructions automatically during the MCP `initialize` handshake. You can also copy it in one click from **Settings -> Copy AGENTS.md** to paste into any agent's rules or skills.
 
 ## Custom port
 

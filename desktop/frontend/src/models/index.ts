@@ -339,6 +339,7 @@ export interface IRegisterProjectInput {
  */
 export interface IDesktopStatus {
   has_garden: boolean;
+  ready: boolean;
   garden_dir: string;
   api_base_url: string;
   mcp_endpoint: string;

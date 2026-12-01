@@ -7,10 +7,13 @@ import {
 } from "../models";
 import { ITranslations } from "../i18n";
 import {
+  fetchAgentInstructions,
   getStateExportUrl,
   isWailsDesktop,
+  openDesktopGarden,
   openGardenInFileManager,
   rebuildIndex,
+  selectGardenDirectory,
 } from "../services/api";
 
 type TSettingsViewProps = {
@@ -19,6 +22,7 @@ type TSettingsViewProps = {
   gardenDir: string;
   mcpUrl: string;
   onSave: (next: IUserSettings) => Promise<void>;
+  onGardenChanged?: () => Promise<void>;
 };
 
 /**
@@ -34,6 +38,7 @@ export function SettingsView({
   gardenDir,
   mcpUrl,
   onSave,
+  onGardenChanged,
 }: TSettingsViewProps) {
   const [draft, setDraft] = useState<IUserSettings>(settings);
   const [saving, setSaving] = useState(false);
@@ -41,6 +46,7 @@ export function SettingsView({
   const [reindexMsg, setReindexMsg] = useState<string | null>(null);
   const [copiedMcp, setCopiedMcp] = useState(false);
   const [copiedConfig, setCopiedConfig] = useState(false);
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
 
   useEffect(() => {
     setDraft(settings);
@@ -96,6 +102,13 @@ export function SettingsView({
     await navigator.clipboard.writeText(snippet);
     setCopiedConfig(true);
     setTimeout(() => setCopiedConfig(false), 1800);
+  }
+
+  async function handleCopyAgentPrompt() {
+    const prompt = await fetchAgentInstructions();
+    await navigator.clipboard.writeText(prompt);
+    setCopiedPrompt(true);
+    setTimeout(() => setCopiedPrompt(false), 1800);
   }
 
   return (
@@ -200,6 +213,13 @@ export function SettingsView({
             >
               {copiedConfig ? t.copied : t.copyMcpConfig}
             </button>
+            <button
+              type="button"
+              onClick={() => void handleCopyAgentPrompt()}
+              class="px-3 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary cursor-pointer"
+            >
+              {copiedPrompt ? t.copied : t.copyAgentPrompt}
+            </button>
           </div>
         </div>
 
@@ -230,13 +250,30 @@ export function SettingsView({
         <div class="bg-surface-lowest border border-hairline rounded-lg p-3.5 flex flex-wrap items-center justify-between gap-3">
           <span class="font-mono text-xs text-on-surface break-all">{gardenDir}</span>
           {isWailsDesktop() && (
-            <button
-              type="button"
-              onClick={() => void openGardenInFileManager()}
-              class="px-3 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-on-surface cursor-pointer"
-            >
-              {t.settingsOpenFolder}
-            </button>
+            <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const picked = await selectGardenDirectory();
+                  if (picked) {
+                    await openDesktopGarden(picked);
+                    if (onGardenChanged) {
+                      await onGardenChanged();
+                    }
+                  }
+                }}
+                class="px-3 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary cursor-pointer"
+              >
+                {t.settingsChangeGarden}
+              </button>
+              <button
+                type="button"
+                onClick={() => void openGardenInFileManager()}
+                class="px-3 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary cursor-pointer"
+              >
+                {t.settingsOpenFolder}
+              </button>
+            </div>
           )}
         </div>
 
