@@ -19,6 +19,7 @@ import {
   resetAgentInstructions,
   saveAgentInstructions,
   selectGardenDirectory,
+  testWebhook,
 } from "../services/api";
 
 type TSettingsViewProps = {
@@ -26,6 +27,7 @@ type TSettingsViewProps = {
   settings: IUserSettings;
   gardenDir: string;
   mcpUrl: string;
+  currentVersion: string;
   onSave: (next: IUserSettings) => Promise<void>;
   onGardenChanged?: () => Promise<void>;
 };
@@ -42,6 +44,7 @@ export function SettingsView({
   settings,
   gardenDir,
   mcpUrl,
+  currentVersion,
   onSave,
   onGardenChanged,
 }: TSettingsViewProps) {
@@ -61,6 +64,14 @@ export function SettingsView({
   const [skillTargets, setSkillTargets] = useState<ISkillTarget[]>([]);
   const [copiedSkill, setCopiedSkill] = useState(false);
   const [skillInstallMsg, setSkillInstallMsg] = useState<string | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [newWebhookUrl, setNewWebhookUrl] = useState("");
+  const [webhookTestResults, setWebhookTestResults] = useState<Record<number, string>>({});
+  const [updateStatus, setUpdateStatus] = useState<{
+    kind: "up_to_date" | "available" | "offline";
+    latestTag?: string;
+    url?: string;
+  } | null>(null);
 
   useEffect(() => {
     setDraft(settings);
@@ -181,6 +192,82 @@ export function SettingsView({
     const res = await installAgentSkill(targetId);
     setSkillInstallMsg(t.installedAtLabel(res.installed_path));
     setTimeout(() => setSkillInstallMsg(null), 4000);
+  }
+
+  const updateChannel = draft.desktop.update_channel === "prerelease" ? "prerelease" : "stable";
+
+  async function handleCheckUpdates() {
+    setCheckingUpdate(true);
+    setUpdateStatus(null);
+    try {
+      const endpoint =
+        updateChannel === "prerelease"
+          ? "https://api.github.com/repos/x-name15/herbarium/releases?per_page=1"
+          : "https://api.github.com/repos/x-name15/herbarium/releases/latest";
+      const resp = await fetch(endpoint, {
+        headers: { Accept: "application/vnd.github+json" },
+      });
+      if (!resp.ok) {
+        throw new Error("github_error");
+      }
+      const raw = await resp.json();
+      const release = Array.isArray(raw)
+        ? ((raw[0] ?? {}) as { tag_name?: string; html_url?: string })
+        : (raw as { tag_name?: string; html_url?: string });
+      const latestTag = (release.tag_name ?? "").trim();
+      const latestClean = latestTag.replace(/^v/i, "");
+      const currentClean = currentVersion.replace(/^v/i, "");
+      const fallbackUrl =
+        updateChannel === "prerelease"
+          ? "https://github.com/x-name15/herbarium/releases"
+          : "https://github.com/x-name15/herbarium/releases/latest";
+      if (latestClean && latestClean !== currentClean && currentClean !== "dev") {
+        setUpdateStatus({
+          kind: "available",
+          latestTag,
+          url: release.html_url ?? fallbackUrl,
+        });
+      } else {
+        setUpdateStatus({ kind: "up_to_date", latestTag: latestTag || `v${currentClean}` });
+      }
+    } catch {
+      setUpdateStatus({ kind: "offline" });
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }
+
+  function handleAddWebhook() {
+    const trimmed = newWebhookUrl.trim();
+    if (!/^https?:\/\//i.test(trimmed)) {
+      return;
+    }
+    const current = draft.webhooks ?? [];
+    setDraft({
+      ...draft,
+      webhooks: [...current, { url: trimmed, enabled: true }],
+    });
+    setNewWebhookUrl("");
+  }
+
+  async function handleTestWebhook(idx: number, url: string) {
+    setWebhookTestResults((prev) => ({ ...prev, [idx]: "..." }));
+    try {
+      const res = await testWebhook(url);
+      setWebhookTestResults((prev) => ({
+        ...prev,
+        [idx]: res.ok ? `✓ ${res.status_code}` : `HTTP ${res.status_code}`,
+      }));
+    } catch {
+      setWebhookTestResults((prev) => ({ ...prev, [idx]: "✗ Error" }));
+    }
+    setTimeout(() => {
+      setWebhookTestResults((prev) => {
+        const copy = { ...prev };
+        delete copy[idx];
+        return copy;
+      });
+    }, 3500);
   }
 
   return (
@@ -307,6 +394,148 @@ export function SettingsView({
             }
           />
         </label>
+
+        <div class="bg-surface-lowest border border-hairline rounded-lg p-3.5 flex flex-col gap-3 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2 font-mono">
+              <span class="text-on-surface">Herbarium v{currentVersion}</span>
+              {updateStatus?.kind === "up_to_date" && (
+                <span class="text-primary">· {t.upToDateLabel(currentVersion)}</span>
+              )}
+              {updateStatus?.kind === "available" && (
+                <a
+                  href={updateStatus.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  class="text-tertiary underline inline-flex items-center gap-1"
+                >
+                  <span>{t.updateAvailableLabel(updateStatus.latestTag ?? "")}</span>
+                  <span class="material-symbols-outlined text-[13px]">open_in_new</span>
+                </a>
+              )}
+              {updateStatus?.kind === "offline" && (
+                <span class="text-secondary">· {t.updatesOfflineLabel}</span>
+              )}
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex rounded-md border border-hairline bg-surface-container p-0.5 text-[11px]">
+                {(
+                  [
+                    { id: "stable", label: t.channelStable },
+                    { id: "prerelease", label: t.channelPrerelease },
+                  ] as const
+                ).map((ch) => (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    onClick={() => {
+                      setUpdateStatus(null);
+                      setDraft({
+                        ...draft,
+                        desktop: { ...draft.desktop, update_channel: ch.id },
+                      });
+                    }}
+                    class={`px-2.5 py-0.5 rounded cursor-pointer ${
+                      updateChannel === ch.id
+                        ? "bg-primary text-on-primary font-medium"
+                        : "text-on-surface-variant"
+                    }`}
+                  >
+                    {ch.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={checkingUpdate}
+                onClick={() => void handleCheckUpdates()}
+                class="px-3 py-1 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary disabled:opacity-50 cursor-pointer"
+              >
+                {checkingUpdate ? t.checkingUpdatesLabel : t.checkUpdatesLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Optional Outbound Webhooks (n8n / local automation) */}
+        <div class="bg-surface-lowest border border-hairline rounded-lg p-3.5 flex flex-col gap-3 text-xs">
+          <div>
+            <div class="font-medium text-on-surface">{t.webhooksTitle}</div>
+            <div class="text-[11px] text-secondary mt-0.5">{t.webhooksDesc}</div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <input
+              type="url"
+              placeholder={t.webhookUrlPlaceholder}
+              value={newWebhookUrl}
+              onInput={(e) => setNewWebhookUrl((e.currentTarget as HTMLInputElement).value)}
+              class="flex-1 min-w-[220px] bg-surface border border-hairline rounded-md px-3 py-1.5 font-mono text-xs text-on-surface focus:outline-none focus:border-primary"
+            />
+            <button
+              type="button"
+              onClick={handleAddWebhook}
+              class="px-3 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary cursor-pointer"
+            >
+              {t.addWebhookLabel}
+            </button>
+          </div>
+          {(draft.webhooks ?? []).length > 0 && (
+            <div class="flex flex-col gap-1.5">
+              {(draft.webhooks ?? []).map((wh, idx) => (
+                <div
+                  key={`${wh.url}-${idx}`}
+                  class="flex items-center justify-between gap-2 bg-surface border border-hairline rounded-md px-3 py-1.5 font-mono text-[11px]"
+                >
+                  <label class="flex items-center gap-2 min-w-0 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={wh.enabled}
+                      onChange={(e) => {
+                        const next = [...(draft.webhooks ?? [])];
+                        next[idx] = {
+                          ...wh,
+                          enabled: (e.currentTarget as HTMLInputElement).checked,
+                        };
+                        setDraft({ ...draft, webhooks: next });
+                      }}
+                    />
+                    <span class="truncate text-on-surface">{wh.url}</span>
+                  </label>
+                  <div class="flex items-center gap-2 shrink-0">
+                    {webhookTestResults[idx] && (
+                      <span
+                        class={`text-[10px] ${
+                          webhookTestResults[idx].startsWith("✓")
+                            ? "text-primary"
+                            : "text-tertiary"
+                        }`}
+                      >
+                        {webhookTestResults[idx]}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleTestWebhook(idx, wh.url)}
+                      class="px-2 py-0.5 rounded bg-surface-container border border-hairline text-[10px] text-on-surface hover:border-primary cursor-pointer"
+                    >
+                      {t.testWebhookLabel}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = (draft.webhooks ?? []).filter((_, i) => i !== idx);
+                        setDraft({ ...draft, webhooks: next });
+                      }}
+                      class="text-secondary hover:text-error cursor-pointer bg-transparent border-0 text-[11px]"
+                    >
+                      {t.removeLabel}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </section>
 
       {/* 3. Garden & Data */}

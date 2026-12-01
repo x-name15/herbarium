@@ -141,6 +141,21 @@ export function DiagramBlock({
     setTimeout(() => setCopied(false), 1600);
   }
 
+  function handleDownloadSvg() {
+    if (!svgMarkup) {
+      return;
+    }
+    const blob = new Blob([svgMarkup], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `herbarium-${lang}-diagram.svg`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div class="my-3 bg-surface-lowest border border-hairline rounded-lg overflow-hidden">
       <div class="flex items-center justify-between gap-2 px-3 py-1.5 bg-surface-container border-b border-hairline">
@@ -155,6 +170,16 @@ export function DiagramBlock({
               class="px-2 py-0.5 rounded text-[11px] font-mono bg-surface-low border border-hairline text-on-surface-variant hover:border-primary cursor-pointer"
             >
               {showSource ? "Diagram" : "Source"}
+            </button>
+          )}
+          {canRender && !showSource && svgMarkup && (
+            <button
+              type="button"
+              onClick={handleDownloadSvg}
+              title="Download SVG"
+              class="p-0.5 rounded text-secondary hover:text-primary cursor-pointer bg-transparent border-0"
+            >
+              <span class="material-symbols-outlined text-[15px]">download</span>
             </button>
           )}
           {canRender && !showSource && (svgMarkup || plantImgUrl) && (
