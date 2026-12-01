@@ -5,31 +5,81 @@ type TMarkdownViewProps = {
 };
 
 /**
- * Renders inline backtick code spans cleanly without dangerouslySetInnerHTML.
+ * Renders inline Markdown spans (`code`, **bold**, *italic*, and [links](url))
+ * cleanly without dangerouslySetInnerHTML.
  *
- * @param text - Plain or inline-code text.
- * @returns Array of text and code elements.
+ * @param text - Raw inline Markdown text.
+ * @returns Array of structured Preact nodes.
  */
 export function renderInlineCode(text: string): ComponentChildren[] {
-  const parts = text.split(/(`[^`]+`)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
-      return (
+  const nodes: ComponentChildren[] = [];
+  const pattern =
+    /(`[^`]+`|\*\*(?:[^*]|\*(?!\*))+\*\*|\*(?!\s)[^*]+(?<!\s)\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let keyIdx = 0;
+
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index));
+    }
+    const token = match[0];
+    keyIdx++;
+
+    if (token.startsWith("`") && token.endsWith("`")) {
+      nodes.push(
         <code
-          key={idx}
+          key={`c-${keyIdx}`}
           class="font-mono text-[12px] px-1.5 py-0.5 rounded bg-surface-container text-on-surface border border-hairline"
         >
-          {part.slice(1, -1)}
+          {token.slice(1, -1)}
         </code>
       );
+    } else if (token.startsWith("**") && token.endsWith("**")) {
+      nodes.push(
+        <strong key={`b-${keyIdx}`} class="font-semibold text-on-surface">
+          {renderInlineCode(token.slice(2, -2))}
+        </strong>
+      );
+    } else if (token.startsWith("*") && token.endsWith("*")) {
+      nodes.push(
+        <em key={`i-${keyIdx}`} class="italic">
+          {renderInlineCode(token.slice(1, -1))}
+        </em>
+      );
+    } else if (token.startsWith("[")) {
+      const linkMatch = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/.exec(token);
+      if (linkMatch) {
+        nodes.push(
+          <a
+            key={`a-${keyIdx}`}
+            href={linkMatch[2]}
+            target="_blank"
+            rel="noreferrer"
+            class="text-primary underline hover:opacity-80"
+          >
+            {linkMatch[1]}
+          </a>
+        );
+      } else {
+        nodes.push(token);
+      }
+    } else {
+      nodes.push(token);
     }
-    return part;
-  });
+
+    lastIndex = pattern.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+  return nodes;
 }
 
 /**
- * Renders Herbarium Markdown sections, bullet lists, blockquotes, inline code, and fenced code blocks
- * safely without dangerouslySetInnerHTML.
+ * Renders Herbarium Markdown sections, bullet/ordered lists, blockquotes, inline formatting,
+ * and fenced code blocks safely without dangerouslySetInnerHTML.
  *
  * @param props - Raw Markdown content string.
  * @returns Structured Preact element tree.
@@ -45,6 +95,7 @@ export function MarkdownView({ content }: TMarkdownViewProps) {
     const line = lines[i];
 
     if (line.startsWith("```")) {
+      const lang = line.slice(3).trim();
       const codeLines: string[] = [];
       i++;
       while (i < lines.length && !lines[i].startsWith("```")) {
@@ -53,13 +104,35 @@ export function MarkdownView({ content }: TMarkdownViewProps) {
       }
       i++;
       blocks.push(
-        <pre
-          key={`code-${i}`}
-          class="bg-surface-lowest border border-hairline rounded-lg p-3.5 overflow-x-auto font-mono text-xs text-on-surface my-3"
-        >
-          <code>{codeLines.join("\n")}</code>
-        </pre>
+        <div key={`code-${i}`} class="my-3">
+          {lang && (
+            <div class="font-mono text-[10px] uppercase tracking-wider text-secondary bg-surface-container border border-b-0 border-hairline rounded-t-lg px-3 py-1 inline-block">
+              {lang}
+            </div>
+          )}
+          <pre
+            class={`bg-surface-lowest border border-hairline ${lang ? "rounded-b-lg rounded-tr-lg" : "rounded-lg"} p-3.5 overflow-x-auto font-mono text-xs text-on-surface m-0`}
+          >
+            <code>{codeLines.join("\n")}</code>
+          </pre>
+        </div>
       );
+      continue;
+    }
+
+    if (line.trim() === "---" || line.trim() === "***") {
+      blocks.push(<hr key={`hr-${i}`} class="border-0 border-t border-hairline my-4" />);
+      i++;
+      continue;
+    }
+
+    if (line.startsWith("# ") && !line.startsWith("## ")) {
+      blocks.push(
+        <h1 key={`h1-${i}`} class="font-serif text-2xl font-semibold text-on-surface mt-4 mb-2">
+          {renderInlineCode(line.slice(2))}
+        </h1>
+      );
+      i++;
       continue;
     }
 
@@ -71,7 +144,9 @@ export function MarkdownView({ content }: TMarkdownViewProps) {
             {String(sectionIdx).padStart(2, "0")}
           </span>
           <span class="text-outline-variant">·</span>
-          <h2 class="font-serif text-xl font-semibold text-primary m-0">{line.slice(3)}</h2>
+          <h2 class="font-serif text-xl font-semibold text-primary m-0">
+            {renderInlineCode(line.slice(3))}
+          </h2>
         </div>
       );
       i++;
@@ -81,7 +156,7 @@ export function MarkdownView({ content }: TMarkdownViewProps) {
     if (line.startsWith("### ")) {
       blocks.push(
         <h3 key={`h3-${i}`} class="font-serif text-lg font-medium text-on-surface mt-4 mb-1.5">
-          {line.slice(4)}
+          {renderInlineCode(line.slice(4))}
         </h3>
       );
       i++;
@@ -89,15 +164,19 @@ export function MarkdownView({ content }: TMarkdownViewProps) {
     }
 
     if (line.startsWith("> ")) {
+      const quoteLines: string[] = [];
+      while (i < lines.length && lines[i].startsWith("> ")) {
+        quoteLines.push(lines[i].slice(2));
+        i++;
+      }
       blocks.push(
         <blockquote
           key={`bq-${i}`}
           class="border-l-2 border-primary/50 pl-4 py-1 my-3 font-serif italic text-base text-on-surface-variant"
         >
-          {renderInlineCode(line.slice(2))}
+          {renderInlineCode(quoteLines.join(" "))}
         </blockquote>
       );
-      i++;
       continue;
     }
 
@@ -108,11 +187,33 @@ export function MarkdownView({ content }: TMarkdownViewProps) {
         i++;
       }
       blocks.push(
-        <ul key={`ul-${i}`} class="list-disc pl-5 space-y-1.5 text-sm text-on-surface-variant my-2.5">
+        <ul
+          key={`ul-${i}`}
+          class="list-disc pl-5 space-y-2 text-sm leading-relaxed text-on-surface-variant my-2.5"
+        >
           {items.map((item, idx) => (
             <li key={idx}>{renderInlineCode(item)}</li>
           ))}
         </ul>
+      );
+      continue;
+    }
+
+    if (/^\d+\.\s+/.test(line)) {
+      const items: string[] = [];
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i])) {
+        items.push(lines[i].replace(/^\d+\.\s+/, ""));
+        i++;
+      }
+      blocks.push(
+        <ol
+          key={`ol-${i}`}
+          class="list-decimal pl-5 space-y-2 text-sm leading-relaxed text-on-surface-variant my-2.5"
+        >
+          {items.map((item, idx) => (
+            <li key={idx}>{renderInlineCode(item)}</li>
+          ))}
+        </ol>
       );
       continue;
     }
@@ -130,7 +231,10 @@ export function MarkdownView({ content }: TMarkdownViewProps) {
       !lines[i].startsWith("> ") &&
       !lines[i].startsWith("- ") &&
       !lines[i].startsWith("* ") &&
-      !lines[i].startsWith("```")
+      !/^\d+\.\s+/.test(lines[i]) &&
+      !lines[i].startsWith("```") &&
+      lines[i].trim() !== "---" &&
+      lines[i].trim() !== "***"
     ) {
       paraLines.push(lines[i]);
       i++;

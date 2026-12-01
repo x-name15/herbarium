@@ -4,6 +4,19 @@ All notable changes to Herbarium are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.5] - 2026-12-01 — Rich Markdown rendering, technology categories, and portable agent skill
+
+### Added
+- Optional `category` taxonomy (`language`, `framework`, `database`, `devops`, `library`, `tool`, `protocol`, `cloud`, `other`) for technology pages across Markdown frontmatter, SQLite index (with automatic column migration), MCP tool schemas, and localized category filter pills & badges in `CatalogView` and `PageDetailView`.
+- Portable agent skill (`skills/herbarium/SKILL.md`) for automatic Herbarium detection in Antigravity, Claude Code, Cursor, and Codex.
+
+### Changed
+- Upgraded `MarkdownView` to render `**bold**`, `*italic*`, nested inline `` `code` ``, `[links](url)`, ordered lists, horizontal rules, and language-tagged fenced code blocks cleanly without `dangerouslySetInnerHTML`.
+- Hid the empty **Relations** inspector card on Project and Concept pages when no directed/inverse relations exist, keeping it always visible on Technologies.
+- Removed the duplicate **Copy AGENTS.md** button from Settings Section 2 (kept alongside **Edit AGENTS.md** in Section 4) and aligned the Epistemic Trust badge/button row cleanly in two-column layouts.
+
+---
+
 ## [0.1.4] - 2026-12-01 — Offline fonts, real-time MCP sync, editable AGENTS.md, and instant Windows splash
 
 ### Added

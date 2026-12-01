@@ -172,6 +172,7 @@ export interface IPage {
   type: EPageType;
   slug: string;
   title: string;
+  category?: string;
   aliases?: string[];
   author: EAuthor;
   review: EReviewStatus;
@@ -194,6 +195,7 @@ export interface IPageSummary {
   slug: string;
   type: EPageType;
   title: string;
+  category?: string;
   aliases?: string[];
   author: EAuthor;
   review: EReviewStatus;
