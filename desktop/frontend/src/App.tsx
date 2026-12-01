@@ -18,6 +18,7 @@ import { getTranslations } from "./i18n";
 import {
   approveProposal,
   createRequestedNote,
+  createUserNote,
   deletePage,
   fetchDesktopStatus,
   fetchHealth,
@@ -32,6 +33,7 @@ import {
   registerProject,
   rejectProposal,
   updateDesktopPrefs,
+  updatePageInline,
   updateSettings,
   updateUnderstandingLevel,
 } from "./services/api";
@@ -43,6 +45,7 @@ import { SearchView } from "./pages/SearchView";
 import { ProposalsView } from "./pages/ProposalsView";
 import { SettingsView } from "./pages/SettingsView";
 import { RequestedNotesView } from "./pages/RequestedNotesView";
+import { NotesView, TPrelinkTarget } from "./pages/NotesView";
 import {
   daysSinceUpdated,
   ReviewQueueView,
@@ -103,6 +106,8 @@ export function App() {
   const [technologies, setTechnologies] = useState<IPageSummary[]>([]);
   const [concepts, setConcepts] = useState<IPageSummary[]>([]);
   const [requestedNotes, setRequestedNotes] = useState<IPageSummary[]>([]);
+  const [userNotes, setUserNotes] = useState<IPageSummary[]>([]);
+  const [prelinkNote, setPrelinkNote] = useState<TPrelinkTarget | null>(null);
   const [proposals, setProposals] = useState<IRelationProposal[]>([]);
   const [vocabulary, setVocabulary] = useState<IRelationTypeDef[]>([]);
   const [selectedDetail, setSelectedDetail] = useState<IPageDetail | null>(null);
@@ -162,13 +167,14 @@ export function App() {
         return;
       }
 
-      const [h, s, prj, tech, cpt, reqNotes, propsList, vocab] = await Promise.all([
+      const [h, s, prj, tech, cpt, reqNotes, notesList, propsList, vocab] = await Promise.all([
         fetchHealth(),
         fetchSettings(),
         fetchPages(EPageType.Project),
         fetchPages(EPageType.Technology),
         fetchPages(EPageType.Concept),
         fetchPages(EPageType.RequestedNote),
+        fetchPages(EPageType.Note),
         fetchProposals(),
         fetchVocabulary(),
       ]);
@@ -187,6 +193,7 @@ export function App() {
       setTechnologies(tech);
       setConcepts(cpt);
       setRequestedNotes(reqNotes);
+      setUserNotes(notesList);
       setProposals(propsList);
       setVocabulary(vocab);
       setBooting(false);
@@ -320,6 +327,7 @@ export function App() {
             technologies: technologies.length,
             concepts: concepts.length,
             requestedNotes: requestedNotes.length,
+            notes: userNotes.length,
             reviewQueue: reviewQueueItems.length,
             pendingProposals,
           }}
@@ -384,9 +392,34 @@ export function App() {
               await openPage(slug);
               await refreshAll();
             }}
+            onUpdatePage={async (slug, input) => {
+              await updatePageInline(slug, input);
+              await openPage(slug);
+              await refreshAll();
+            }}
             onDeletePage={async (slug) => {
               await deletePage(slug);
               setSelectedDetail(null);
+              await refreshAll();
+            }}
+            onAddNoteForPage={(type, slug) => {
+              setSelectedDetail(null);
+              setPrelinkNote({ type, slug });
+              setRoute("notes");
+            }}
+          />
+        ) : route === "notes" ? (
+          <NotesView
+            t={t}
+            notes={userNotes}
+            projects={projects}
+            technologies={technologies}
+            concepts={concepts}
+            initialPrelink={prelinkNote}
+            onClearPrelink={() => setPrelinkNote(null)}
+            onSelectSlug={(slug) => void openPage(slug)}
+            onCreateNote={async (input) => {
+              await createUserNote(input);
               await refreshAll();
             }}
           />

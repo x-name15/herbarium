@@ -2,6 +2,7 @@ import {
   EPageType,
   EUnderstandingLevel,
   ICreateRequestedNoteInput,
+  ICreateUserNoteInput,
   IDesktopStatus,
   IHealthResponse,
   IPageDetail,
@@ -11,6 +12,7 @@ import {
   IRelationTypeDef,
   ISearchResult,
   ISkillTarget,
+  IUpdatePageInput,
   IUserSettings,
   TApiError,
 } from "../models";
@@ -268,6 +270,44 @@ export async function createRequestedNote(input: ICreateRequestedNoteInput): Pro
     method: "POST",
     body: JSON.stringify(input),
   });
+}
+
+/**
+ * Creates a free-form user note in `notes/` with optional tags and page links.
+ *
+ * @param input - {@link ICreateUserNoteInput}.
+ */
+export async function createUserNote(input: ICreateUserNoteInput): Promise<void> {
+  await requestJson("/api/v1/pages", {
+    method: "POST",
+    body: JSON.stringify({
+      type: EPageType.Note,
+      ...input,
+    }),
+  });
+}
+
+/**
+ * Updates an existing page inline as the human user (automatically marking it reviewed by user).
+ *
+ * @param slug  - Canonical page slug.
+ * @param input - {@link IUpdatePageInput}.
+ */
+export async function updatePageInline(slug: string, input: IUpdatePageInput): Promise<void> {
+  await requestJson(`/api/v1/pages/${encodeURIComponent(slug)}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
+/**
+ * Returns the download URL for a project's self-contained Markdown Pliego/Dossier.
+ *
+ * @param slug - Canonical project slug.
+ * @returns Export endpoint URL.
+ */
+export function getProjectDossierUrl(slug: string): string {
+  return `${apiBaseUrl}/api/v1/projects/${encodeURIComponent(slug)}/dossier`;
 }
 
 /**

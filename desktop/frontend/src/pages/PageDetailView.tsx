@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import {
   EPageType,
   EReviewStatus,
@@ -6,10 +6,12 @@ import {
   EUnderstandingLevel,
   IPageDetail,
   ISource,
+  IUpdatePageInput,
 } from "../models";
 import { ITranslations } from "../i18n";
 import { TrustBadge } from "../components/Badges";
 import { MarkdownView, renderInlineCode } from "../components/MarkdownView";
+import { getProjectDossierUrl } from "../services/api";
 
 type TPageDetailViewProps = {
   t: ITranslations;
@@ -22,7 +24,12 @@ type TPageDetailViewProps = {
   onNavigateSlug: (slug: string) => void;
   onMarkReviewed: (slug: string) => Promise<void>;
   onChangeLevel: (slug: string, level: EUnderstandingLevel) => Promise<void>;
+  onUpdatePage?: (slug: string, input: IUpdatePageInput) => Promise<void>;
   onDeletePage?: (slug: string) => Promise<void>;
+  onAddNoteForPage?: (
+    type: EPageType.Project | EPageType.Technology | EPageType.Concept,
+    slug: string
+  ) => void;
 };
 
 const STAGES: EUnderstandingLevel[] = [
@@ -102,12 +109,80 @@ export function PageDetailView({
   onNavigateSlug,
   onMarkReviewed,
   onChangeLevel,
+  onUpdatePage,
   onDeletePage,
+  onAddNoteForPage,
 }: TPageDetailViewProps) {
   const { page } = detail;
   const [copiedSourceIdx, setCopiedSourceIdx] = useState<number | null>(null);
   const [copiedMarkdown, setCopiedMarkdown] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editTab, setEditTab] = useState<"write" | "preview">("write");
+  const [editTitle, setEditTitle] = useState(page.title);
+  const [editCategory, setEditCategory] = useState(page.category ?? "");
+  const [editTags, setEditTags] = useState((page.tags ?? []).join(", "));
+  const [editBody, setEditBody] = useState(page.body);
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  useEffect(() => {
+    setEditing(false);
+    setConfirmDelete(false);
+  }, [page.slug]);
+
+  useEffect(() => {
+    if (!editing) {
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        void saveInlineChanges();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [editing, editTitle, editCategory, editTags, editBody]);
+
+  function startEditing() {
+    setEditTitle(page.title);
+    setEditCategory(page.category ?? "");
+    setEditTags((page.tags ?? []).join(", "));
+    setEditBody(page.body);
+    setEditTab("write");
+    setEditing(true);
+  }
+
+  async function saveInlineChanges() {
+    if (!onUpdatePage || savingEdit || !editTitle.trim() || !editBody.trim()) {
+      return;
+    }
+    setSavingEdit(true);
+    try {
+      const payload: IUpdatePageInput = {
+        title: editTitle.trim(),
+        body: editBody,
+      };
+      if (page.type === EPageType.Technology && editCategory.trim()) {
+        payload.category = editCategory.trim();
+      }
+      if (page.type === EPageType.Note) {
+        payload.tags = editTags
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+      }
+      await onUpdatePage(page.slug, payload);
+      setEditing(false);
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  async function handleSaveEdit(e: Event) {
+    e.preventDefault();
+    await saveInlineChanges();
+  }
 
   async function handleCopyMarkdown() {
     const md = `# ${page.title}\n\n${page.body}\n`;
@@ -130,52 +205,22 @@ export function PageDetailView({
 
   return (
     <div class="max-w-5xl mx-auto px-6 py-7 flex flex-col gap-5">
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={onBack}
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary cursor-pointer"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary cursor-pointer"
         >
           <span class="material-symbols-outlined text-[15px]">arrow_back</span>
           <span>{t.backToCatalog}</span>
+          <kbd class="font-mono text-[10px] px-1 py-0.5 rounded bg-surface-lowest text-secondary">
+            Esc
+          </kbd>
         </button>
 
-        <div class="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void handleCopyMarkdown()}
-            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary cursor-pointer"
-          >
-            <span class="material-symbols-outlined text-[14px]">
-              {copiedMarkdown ? "check" : "content_copy"}
-            </span>
-            <span>{copiedMarkdown ? t.copied : t.copyMarkdownLabel}</span>
-          </button>
-          {onDeletePage && (
-            <button
-              type="button"
-              onClick={() => {
-                if (!confirmDelete) {
-                  setConfirmDelete(true);
-                  setTimeout(() => setConfirmDelete(false), 4000);
-                  return;
-                }
-                void onDeletePage(page.slug);
-              }}
-              class={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border text-xs cursor-pointer transition-colors ${
-                confirmDelete
-                  ? "bg-error-soft border-error/50 text-error font-medium"
-                  : "bg-surface-container border-hairline text-secondary hover:text-error hover:border-error/40"
-              }`}
-            >
-              <span class="material-symbols-outlined text-[14px]">delete</span>
-              <span>{confirmDelete ? t.confirmDeleteLabel : t.deletePageLabel}</span>
-            </button>
-          )}
-          <span class="font-mono text-xs text-secondary">
-            {t.pageTypeName(page.type)} / {page.slug}.md
-          </span>
-        </div>
+        <span class="font-mono text-[11px] text-secondary truncate">
+          {t.pageTypeName(page.type)} / {page.slug}.md
+        </span>
       </div>
 
       {/* Specimen Header */}
@@ -192,12 +237,77 @@ export function PageDetailView({
             )}
             <span class="text-secondary">slug: {page.slug}</span>
           </div>
-          <span class="font-mono text-[11px] text-secondary">
-            {t.updatedLabel}: {page.updated}
-          </span>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            {page.type === EPageType.Project && (
+              <a
+                href={getProjectDossierUrl(page.slug)}
+                download={`${page.slug}-pliego.md`}
+                class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-primary-soft border border-primary/30 text-[11px] text-primary font-medium hover:opacity-90 no-underline"
+              >
+                <span class="material-symbols-outlined text-[13px]">menu_book</span>
+                <span>{t.exportDossierLabel}</span>
+              </a>
+            )}
+            {onUpdatePage && !editing && (
+              <button
+                type="button"
+                onClick={startEditing}
+                class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-surface-container border border-hairline text-[11px] text-on-surface hover:border-primary cursor-pointer"
+              >
+                <span class="material-symbols-outlined text-[13px]">edit</span>
+                <span>{t.editPageLabel}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void handleCopyMarkdown()}
+              class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-surface-container border border-hairline text-[11px] text-on-surface hover:border-primary cursor-pointer"
+            >
+              <span class="material-symbols-outlined text-[13px]">
+                {copiedMarkdown ? "check" : "content_copy"}
+              </span>
+              <span>{copiedMarkdown ? t.copied : t.copyMarkdownLabel}</span>
+            </button>
+            {onDeletePage && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!confirmDelete) {
+                    setConfirmDelete(true);
+                    setTimeout(() => setConfirmDelete(false), 4000);
+                    return;
+                  }
+                  void onDeletePage(page.slug);
+                }}
+                class={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] cursor-pointer transition-colors ${
+                  confirmDelete
+                    ? "bg-error-soft border-error/50 text-error font-medium"
+                    : "bg-surface-container border-hairline text-secondary hover:text-error hover:border-error/40"
+                }`}
+              >
+                <span class="material-symbols-outlined text-[13px]">delete</span>
+                <span>{confirmDelete ? t.confirmDeleteLabel : t.deletePageLabel}</span>
+              </button>
+            )}
+          </div>
         </div>
 
         <h1 class="font-serif text-4xl font-normal text-on-surface m-0">{page.title}</h1>
+
+        {page.tags && page.tags.length > 0 && (
+          <div class="flex flex-wrap items-center gap-1.5 font-mono text-xs text-secondary">
+            <span>{t.tagsFilterLabel}:</span>
+            {page.tags.map((tg) => (
+              <span
+                key={tg}
+                class="px-2 py-0.5 rounded bg-surface-container border border-hairline text-primary"
+              >
+                #{tg}
+              </span>
+            ))}
+          </div>
+        )}
 
         {page.aliases && page.aliases.length > 0 && (
           <div class="flex flex-wrap items-center gap-1.5 font-mono text-xs text-secondary">
@@ -261,21 +371,30 @@ export function PageDetailView({
               {t.sourcesCount(page.sources.length)}
             </span>
           </div>
-          <div
-            class={`flex flex-wrap items-center gap-3 bg-surface-lowest border border-hairline rounded-lg px-3 py-2 ${
-              showLevelAxis ? "justify-between" : "justify-start"
-            }`}
-          >
-            <TrustBadge t={t} label={detail.trust_label} sourcesCount={page.sources.length} />
-            {page.review !== EReviewStatus.Reviewed && (
-              <button
-                type="button"
-                onClick={() => void onMarkReviewed(page.slug)}
-                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary text-on-primary text-xs font-medium hover:opacity-90 cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <span class="material-symbols-outlined text-[14px]">check_circle</span>
-                <span>{t.markReviewed}</span>
-              </button>
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-surface-lowest border border-hairline rounded-lg px-3 py-2">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <TrustBadge t={t} label={detail.trust_label} sourcesCount={page.sources.length} />
+              {page.review !== EReviewStatus.Reviewed && (
+                <button
+                  type="button"
+                  onClick={() => void onMarkReviewed(page.slug)}
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary text-on-primary text-xs font-medium hover:opacity-90 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <span class="material-symbols-outlined text-[14px]">check_circle</span>
+                  <span>{t.markReviewed}</span>
+                </button>
+              )}
+            </div>
+            {!showLevelAxis && (
+              <div class="flex flex-wrap items-center gap-3 font-mono text-[11px] text-secondary">
+                <span>
+                  {t.authorLabel}: <strong class="text-on-surface-variant font-medium">{page.author}</strong>
+                </span>
+                <span>·</span>
+                <span>
+                  {t.updatedLabel}: <strong class="text-on-surface-variant font-medium">{page.updated}</strong>
+                </span>
+              </div>
             )}
           </div>
           <p class="text-[11px] text-secondary m-0 leading-snug">
@@ -322,14 +441,107 @@ export function PageDetailView({
       {/* Main Content + Inspector Sidebar */}
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div class="lg:col-span-8 flex flex-col gap-5">
-          <article class="bg-surface-low border border-hairline rounded-xl p-6">
-            <MarkdownView
-              content={page.body}
-              mermaidEnabled={mermaidEnabled}
-              plantUmlUrl={plantUmlUrl}
-              resolvedTheme={resolvedTheme}
-            />
-          </article>
+          {editing ? (
+            <form
+              onSubmit={handleSaveEdit}
+              class="bg-surface-low border border-primary/50 rounded-xl p-5 flex flex-col gap-3.5"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="inline-flex rounded-md border border-hairline bg-surface-container p-0.5 text-xs font-mono">
+                  <button
+                    type="button"
+                    onClick={() => setEditTab("write")}
+                    class={`px-3 py-1 rounded cursor-pointer ${
+                      editTab === "write"
+                        ? "bg-primary text-on-primary font-medium"
+                        : "text-on-surface-variant"
+                    }`}
+                  >
+                    {t.writeTabLabel}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditTab("preview")}
+                    class={`px-3 py-1 rounded cursor-pointer ${
+                      editTab === "preview"
+                        ? "bg-primary text-on-primary font-medium"
+                        : "text-on-surface-variant"
+                    }`}
+                  >
+                    {t.previewTabLabel}
+                  </button>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditing(false)}
+                    class="px-3 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-on-surface cursor-pointer"
+                  >
+                    {t.cancelLabel}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingEdit}
+                    class="px-3.5 py-1.5 rounded-md bg-primary text-on-primary text-xs font-medium disabled:opacity-50 cursor-pointer"
+                  >
+                    {t.saveChanges}
+                  </button>
+                </div>
+              </div>
+
+              {editTab === "write" ? (
+                <>
+                  <input
+                    required
+                    value={editTitle}
+                    onInput={(e) => setEditTitle((e.currentTarget as HTMLInputElement).value)}
+                    class="bg-surface-lowest border border-hairline rounded-md px-3 py-2 text-sm font-medium text-on-surface"
+                  />
+                  {page.type === EPageType.Technology && (
+                    <input
+                      value={editCategory}
+                      onInput={(e) => setEditCategory((e.currentTarget as HTMLInputElement).value)}
+                      placeholder="language / framework / database / devops / library / tool"
+                      class="bg-surface-lowest border border-hairline rounded-md px-3 py-1.5 font-mono text-xs text-on-surface"
+                    />
+                  )}
+                  {page.type === EPageType.Note && (
+                    <input
+                      value={editTags}
+                      onInput={(e) => setEditTags((e.currentTarget as HTMLInputElement).value)}
+                      placeholder={t.noteTagsPlaceholder}
+                      class="bg-surface-lowest border border-hairline rounded-md px-3 py-1.5 font-mono text-xs text-on-surface"
+                    />
+                  )}
+                  <textarea
+                    required
+                    rows={14}
+                    value={editBody}
+                    onInput={(e) => setEditBody((e.currentTarget as HTMLTextAreaElement).value)}
+                    class="bg-surface-lowest border border-hairline rounded-md p-3 font-mono text-xs text-on-surface leading-relaxed"
+                  />
+                </>
+              ) : (
+                <div class="bg-surface-lowest border border-hairline rounded-lg p-5">
+                  <MarkdownView
+                    content={editBody}
+                    mermaidEnabled={mermaidEnabled}
+                    plantUmlUrl={plantUmlUrl}
+                    resolvedTheme={resolvedTheme}
+                  />
+                </div>
+              )}
+            </form>
+          ) : (
+            <article class="bg-surface-low border border-hairline rounded-xl p-6">
+              <MarkdownView
+                content={page.body}
+                mermaidEnabled={mermaidEnabled}
+                plantUmlUrl={plantUmlUrl}
+                resolvedTheme={resolvedTheme}
+              />
+            </article>
+          )}
 
           {detail.usages && detail.usages.length > 0 && (
             <section class="bg-surface-low border border-hairline rounded-xl p-6 flex flex-col gap-4">
@@ -398,6 +610,47 @@ export function PageDetailView({
         </div>
 
         <aside class="lg:col-span-4 flex flex-col gap-4">
+          {/* Associated Notes Card (bidirectional on Projects, Technologies, Concepts) */}
+          {(page.type === EPageType.Project ||
+            page.type === EPageType.Technology ||
+            page.type === EPageType.Concept) && (
+            <section class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-serif text-lg text-on-surface m-0">{t.associatedNotesTitle}</h3>
+                {onAddNoteForPage && (
+                  <button
+                    type="button"
+                    onClick={() => onAddNoteForPage(page.type as EPageType.Project | EPageType.Technology | EPageType.Concept, page.slug)}
+                    class="inline-flex items-center gap-1 px-2 py-1 rounded bg-primary-soft border border-primary/30 text-[11px] font-mono text-primary hover:opacity-90 cursor-pointer"
+                  >
+                    <span class="material-symbols-outlined text-[13px]">add</span>
+                    <span>{t.addNoteHereLabel}</span>
+                  </button>
+                )}
+              </div>
+              {detail.linked_notes && detail.linked_notes.length > 0 ? (
+                <div class="flex flex-col gap-2">
+                  {detail.linked_notes.map((ln) => (
+                    <button
+                      key={ln.slug}
+                      type="button"
+                      onClick={() => onNavigateSlug(ln.slug)}
+                      class="w-full text-left bg-surface-lowest border border-hairline hover:border-primary rounded-lg p-2.5 cursor-pointer flex flex-col gap-1 transition-colors"
+                    >
+                      <div class="flex items-center justify-between gap-2 font-mono text-[10px]">
+                        <span class="uppercase text-primary">{t.pageTypeName(ln.type)}</span>
+                        <span class="text-secondary">{ln.updated}</span>
+                      </div>
+                      <span class="text-xs font-medium text-on-surface">{ln.title}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p class="text-xs text-secondary m-0">{t.noSpecimens}</p>
+              )}
+            </section>
+          )}
+
           {/* Linked Entities Card (for requested notes / notes) */}
           {((page.linked_projects && page.linked_projects.length > 0) ||
             (page.linked_technologies && page.linked_technologies.length > 0) ||

@@ -4,7 +4,7 @@
 
 Herbarium is a local-first, single-user learning notebook that AI coding agents populate while working on your real tickets. It records what technologies and concepts you touch, how each project uses them, and why technical decisions were made — always with explicit sources — so you learn on the go without being left out of the process.
 
-**Current status:** `0.1.x` released with Go core, hybrid storage, HTTP API, MCP server, and Wails desktop app (Light/Dark themes, Windows portable & NSIS installer).
+**Current status:** `0.3.0` released — 100% offline-first Wails desktop app & Go CLI with hybrid Markdown + SQLite FTS5 storage, 10 MCP tools, free user notes (`notes/`), bidirectional associated notes, inline Markdown editing, offline Mermaid & local PlantUML diagrams, Review Queue, one-click Project Pliego/Dossier export, optional local webhooks (n8n), and one-click Agent Skill installer.
 
 ![Herbarium v0.1.5 Desktop Preview](.github/images/herbarium_0.1.5.png)
 
@@ -85,11 +85,12 @@ See [`docs/agents/MCP-SETUP.md`](docs/agents/MCP-SETUP.md) for Antigravity, Curs
 
 User preferences live in `<garden>/.herbarium/config.yaml` (auto-created on `init`) and can be overridden via environment variables or updated through `GET/PUT /api/v1/settings`:
 
-- **Interface:** `ui_language` (`en`, `es`), `theme` (`system`, `light`, `dark`)
-- **Verification:** `verification_mode` (`manual`, `agent`), `verifier_agent`
-- **Agents:** `agents` list (`name`, `provider`)
+- **Interface:** `ui_language` (`en`, `es`), `theme` (`system`, `light`, `dark`), `vault_title`
+- **Desktop & Updates:** `desktop.minimize_to_tray`, `desktop.start_on_login`, `desktop.update_channel` (`stable`, `prerelease`)
+- **Verification & MCP:** `verification_mode` (`manual`, `agent`), `verifier_agent`, `tools_policy`
 - **Learning & Search:** `project_levels_enabled`, `default_search_limit`
-- **Diagrams:** `diagrams.mermaid_enabled`, `diagrams.plantuml_renderer_url` (optional local renderer)
+- **Diagrams:** `diagrams.mermaid_enabled` (default `true`, bundled offline), `diagrams.plantuml_renderer_url` (optional local renderer)
+- **Automation (optional):** `webhooks` (`url`, `events`, `enabled`) for self-hosted n8n or local scripts
 - **Server:** `listen_addr`, `read_timeout`, `write_timeout`, `idle_timeout`, `shutdown_timeout`
 
 ---
@@ -105,6 +106,8 @@ go test -race -count=1 ./...
 
 # Rebuild FTS5 index from Markdown files
 go run ./cmd/herbarium rebuild-index --garden ./my-garden
+# Install the automatic Herbarium skill for your coding agent
+go run ./cmd/herbarium install-skill antigravity   # or: claude | cursor | codex
 ```
 
 ---
@@ -113,18 +116,21 @@ go run ./cmd/herbarium rebuild-index --garden ./my-garden
 
 ```text
 herbarium/
-  cmd/herbarium/        CLI entry point (init, serve, rebuild-index, version)
+  cmd/herbarium/        CLI entry point (init, serve, rebuild-index, install-skill, version)
+  desktop/              Wails v2 native desktop app (Preact + TypeScript + Tailwind CSS v4, offline assets)
+  skills/herbarium/     Portable SKILL.md for automatic agent detection
   internal/
+    agents/             Embedded AGENTS.md, SKILL.md, and skill installer
     model/              Domain types, slug/source validation, trust labels, typed errors
     garden/             Atomic Markdown + YAML frontmatter storage
     registry/           Git remote URL normalization, monorepo subpaths, local IDs
     vocabulary/         Approved relation types (relations.yaml) and proposal queue
     state/              SQLite understanding levels (state.db) + JSON export
-    index/              Rebuildable SQLite + FTS5 search and inverse relation index
-    config/             User settings and runtime configuration
-    service/            Unified business rule layer shared by API and MCP
+    index/              Rebuildable SQLite + FTS5 search, tags/categories, and inverse relations
+    config/             User settings, webhooks, update channels, and OS app.json launcher
+    service/            Unified business rules, SSE live events, webhooks, and Project Pliego export
     mcp/                MCP over HTTP server (official Go MCP SDK, 10 initial tools)
-    api/                HTTP JSON REST API (/api/v1/*)
+    api/                HTTP JSON REST + SSE API (/api/v1/*)
     server/             Single-process HTTP wiring and graceful shutdown
     version/            Build-time version metadata
     tests/              Centralized Go unit and integration test suite
@@ -134,7 +140,7 @@ herbarium/
     ROADMAP.md          Versioned milestones
     LOG.md              Engineering decision log
     spec/               Page format and MCP tool contracts
-    agents/AGENTS.md    Base copy-pasteable agent instructions
+    agents/MCP-SETUP.md Client MCP setup guide
   CHANGELOG.md          Single source of truth for release versions
 ```
 

@@ -39,6 +39,7 @@ type PageDetail struct {
 	UnderstandingLevel model.UnderstandingLevel `json:"understanding_level,omitempty"`
 	Usages             []model.Page             `json:"usages,omitempty"`
 	InverseRelations   []model.InverseRelation  `json:"inverse_relations,omitempty"`
+	LinkedNotes        []index.PageSummary      `json:"linked_notes,omitempty"`
 }
 
 // ProjectContext is the isolated knowledge payload for one registered project.
@@ -49,6 +50,7 @@ type ProjectContext struct {
 	Project          *model.Page             `json:"project,omitempty"`
 	Usages           []model.Page            `json:"usages,omitempty"`
 	InverseRelations []model.InverseRelation `json:"inverse_relations,omitempty"`
+	LinkedNotes      []index.PageSummary     `json:"linked_notes,omitempty"`
 	Message          string                  `json:"message,omitempty"`
 }
 
@@ -63,26 +65,34 @@ type RegisterProjectInput struct {
 
 // CreatePageInput defines parameters for creating a knowledge page.
 type CreatePageInput struct {
-	Type       model.PageType       `json:"type" jsonschema:"Page type: project, technology, concept, usage, requested_note, or note."`
-	Slug       string               `json:"slug,omitempty" jsonschema:"Optional canonical kebab-case slug; derived from title if omitted."`
-	Title      string               `json:"title" jsonschema:"Human-readable page title."`
-	Category   string               `json:"category,omitempty" jsonschema:"Optional technology category: language, framework, database, devops, library, tool, protocol, cloud, or other."`
-	Aliases    []string             `json:"aliases,omitempty" jsonschema:"Optional alternative names or abbreviations for deduplication and search."`
-	Body       string               `json:"body" jsonschema:"Concise Markdown content for the page."`
-	Sources    []model.Source       `json:"sources" jsonschema:"Mandatory list of evidence sources backing this page."`
-	Project    string               `json:"project,omitempty" jsonschema:"Required for usage pages: canonical project slug."`
-	Target     string               `json:"target,omitempty" jsonschema:"Required for usage pages: canonical technology or concept slug."`
-	Repository *model.RepositoryRef `json:"repository,omitempty" jsonschema:"Optional Git repository metadata for project pages."`
+	Type               model.PageType       `json:"type" jsonschema:"Page type: project, technology, concept, usage, requested_note, or note."`
+	Slug               string               `json:"slug,omitempty" jsonschema:"Optional canonical kebab-case slug; derived from title if omitted."`
+	Title              string               `json:"title" jsonschema:"Human-readable page title."`
+	Category           string               `json:"category,omitempty" jsonschema:"Optional technology category: language, framework, database, devops, library, tool, protocol, cloud, or other."`
+	Tags               []string             `json:"tags,omitempty" jsonschema:"Optional free-form tags for user notes."`
+	Aliases            []string             `json:"aliases,omitempty" jsonschema:"Optional alternative names or abbreviations for deduplication and search."`
+	Body               string               `json:"body" jsonschema:"Concise Markdown content for the page."`
+	Sources            []model.Source       `json:"sources" jsonschema:"Mandatory list of evidence sources backing this page."`
+	Project            string               `json:"project,omitempty" jsonschema:"Required for usage pages: canonical project slug."`
+	Target             string               `json:"target,omitempty" jsonschema:"Required for usage pages: canonical technology or concept slug."`
+	Repository         *model.RepositoryRef `json:"repository,omitempty" jsonschema:"Optional Git repository metadata for project pages."`
+	LinkedProjects     []string             `json:"linked_projects,omitempty" jsonschema:"Optional linked project slugs for notes."`
+	LinkedTechnologies []string             `json:"linked_technologies,omitempty" jsonschema:"Optional linked technology slugs for notes."`
+	LinkedConcepts     []string             `json:"linked_concepts,omitempty" jsonschema:"Optional linked concept slugs for notes."`
 }
 
 // UpdatePageInput defines parameters for updating an existing knowledge page.
 type UpdatePageInput struct {
-	Slug     string         `json:"slug"`
-	Title    string         `json:"title,omitempty"`
-	Category string         `json:"category,omitempty" jsonschema:"Optional technology category: language, framework, database, devops, library, tool, protocol, cloud, or other."`
-	Aliases  []string       `json:"aliases,omitempty"`
-	Body     string         `json:"body,omitempty"`
-	Sources  []model.Source `json:"sources"`
+	Slug               string         `json:"slug"`
+	Title              string         `json:"title,omitempty"`
+	Category           string         `json:"category,omitempty" jsonschema:"Optional technology category: language, framework, database, devops, library, tool, protocol, cloud, or other."`
+	Tags               []string       `json:"tags,omitempty"`
+	Aliases            []string       `json:"aliases,omitempty"`
+	Body               string         `json:"body,omitempty"`
+	Sources            []model.Source `json:"sources,omitempty"`
+	LinkedProjects     []string       `json:"linked_projects,omitempty"`
+	LinkedTechnologies []string       `json:"linked_technologies,omitempty"`
+	LinkedConcepts     []string       `json:"linked_concepts,omitempty"`
 }
 
 // ProposeRelationInput defines parameters for proposing a new relation vocabulary type.
@@ -393,6 +403,7 @@ func (s *Service) GetProjectContext(projectRef, subpath string) (ProjectContext,
 		Project:          &projPage,
 		Usages:           usages,
 		InverseRelations: inv,
+		LinkedNotes:      s.linkedNotesForSlugLocked(entry.ProjectSlug),
 	}, nil
 }
 
@@ -476,6 +487,7 @@ func (s *Service) GetPage(slug string) (PageDetail, error) {
 		UnderstandingLevel: lvl,
 		Usages:             usages,
 		InverseRelations:   inv,
+		LinkedNotes:        s.linkedNotesForSlugLocked(page.Slug),
 	}, nil
 }
 
@@ -539,6 +551,9 @@ func (s *Service) CreatePage(actor ActorKind, req CreatePageInput) (model.Page, 
 	if strings.TrimSpace(req.Title) == "" {
 		return model.Page{}, model.NewDomainError("invalid_title", model.ErrValidation, "title is required")
 	}
+	if actor == ActorUser && req.Type == model.PageTypeNote && len(req.Sources) == 0 {
+		req.Sources = []model.Source{{Kind: model.SourceUser}}
+	}
 	if err := model.ValidateSources(req.Sources); err != nil {
 		return model.Page{}, err
 	}
@@ -598,21 +613,25 @@ func (s *Service) CreatePage(actor ActorKind, req CreatePageInput) (model.Page, 
 	}
 
 	page := model.Page{
-		Type:       req.Type,
-		Slug:       slug,
-		Title:      strings.TrimSpace(req.Title),
-		Category:   model.NormalizeSlug(req.Category),
-		Aliases:    cleanAliases,
-		Author:     author,
-		Review:     review,
-		ReviewedBy: reviewedBy,
-		Sources:    req.Sources,
-		Created:    today,
-		Updated:    today,
-		Project:    req.Project,
-		Target:     req.Target,
-		Repository: req.Repository,
-		Body:       strings.TrimSpace(req.Body),
+		Type:               req.Type,
+		Slug:               slug,
+		Title:              strings.TrimSpace(req.Title),
+		Category:           model.NormalizeSlug(req.Category),
+		Tags:               normalizeSlugList(req.Tags),
+		Aliases:            cleanAliases,
+		Author:             author,
+		Review:             review,
+		ReviewedBy:         reviewedBy,
+		Sources:            req.Sources,
+		Created:            today,
+		Updated:            today,
+		Project:            req.Project,
+		Target:             req.Target,
+		Repository:         req.Repository,
+		LinkedProjects:     normalizeSlugList(req.LinkedProjects),
+		LinkedTechnologies: normalizeSlugList(req.LinkedTechnologies),
+		LinkedConcepts:     normalizeSlugList(req.LinkedConcepts),
+		Body:               strings.TrimSpace(req.Body),
 	}
 
 	if page.Type == model.PageTypeProject {
@@ -648,8 +667,10 @@ func (s *Service) UpdatePage(actor ActorKind, req UpdatePageInput) (model.Page, 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if err := model.ValidateSources(req.Sources); err != nil {
-		return model.Page{}, err
+	if actor == ActorAgent || len(req.Sources) > 0 {
+		if err := model.ValidateSources(req.Sources); err != nil {
+			return model.Page{}, err
+		}
 	}
 	page, err := s.garden.FindPageBySlug(req.Slug)
 	if err != nil {
@@ -662,6 +683,9 @@ func (s *Service) UpdatePage(actor ActorKind, req UpdatePageInput) (model.Page, 
 	if strings.TrimSpace(req.Category) != "" {
 		page.Category = model.NormalizeSlug(req.Category)
 	}
+	if req.Tags != nil {
+		page.Tags = normalizeSlugList(req.Tags)
+	}
 	if req.Aliases != nil {
 		cleanAliases := normalizeAliases(req.Aliases, page.Slug)
 		conflictKind, existingSlug, err := s.index.FindConflict(page.Slug, cleanAliases, page.Slug)
@@ -673,16 +697,30 @@ func (s *Service) UpdatePage(actor ActorKind, req UpdatePageInput) (model.Page, 
 		}
 		page.Aliases = cleanAliases
 	}
+	if req.LinkedProjects != nil {
+		page.LinkedProjects = normalizeSlugList(req.LinkedProjects)
+	}
+	if req.LinkedTechnologies != nil {
+		page.LinkedTechnologies = normalizeSlugList(req.LinkedTechnologies)
+	}
+	if req.LinkedConcepts != nil {
+		page.LinkedConcepts = normalizeSlugList(req.LinkedConcepts)
+	}
 	if strings.TrimSpace(req.Body) != "" {
 		page.Body = strings.TrimSpace(req.Body)
 	}
-	page.Sources = mergeSources(page.Sources, req.Sources)
+	if len(req.Sources) > 0 {
+		page.Sources = mergeSources(page.Sources, req.Sources)
+	}
 	page.Updated = s.now().Format("2006-01-02")
 
 	if actor == ActorAgent {
 		page.Author = model.AuthorAgent
 		page.Review = model.ReviewUnreviewed
 		page.ReviewedBy = ""
+	} else {
+		page.Review = model.ReviewReviewed
+		page.ReviewedBy = "user"
 	}
 
 	if err := s.garden.WritePage(page); err != nil {

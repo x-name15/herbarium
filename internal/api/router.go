@@ -44,6 +44,7 @@ func NewHandler(svc *service.Service) http.Handler {
 	mux.HandleFunc("GET /api/v1/projects", h.listProjects)
 	mux.HandleFunc("POST /api/v1/projects/register", h.registerProject)
 	mux.HandleFunc("GET /api/v1/projects/{slug}/context", h.getProjectContext)
+	mux.HandleFunc("GET /api/v1/projects/{slug}/dossier", h.exportProjectDossier)
 
 	mux.HandleFunc("GET /api/v1/search", h.searchPages)
 
@@ -391,6 +392,18 @@ func (h *handler) getProjectContext(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, ctx)
+}
+
+func (h *handler) exportProjectDossier(w http.ResponseWriter, r *http.Request) {
+	filename, markdown, err := h.svc.ExportProjectDossier(r.PathValue("slug"))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(markdown))
 }
 
 func (h *handler) searchPages(w http.ResponseWriter, r *http.Request) {

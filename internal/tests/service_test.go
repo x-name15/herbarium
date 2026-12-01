@@ -2,6 +2,7 @@ package tests_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/x-name15/herbarium/internal/config"
@@ -323,5 +324,70 @@ func TestSpanishLocalizedUsageAndProjectContextLanguage(t *testing.T) {
 	}
 	if _, err := svc.GetPage("go"); err == nil {
 		t.Fatal("expected deleted page to return not found")
+	}
+}
+
+func TestUserNotesLinkedBidirectionallyInlineEditAndDossier(t *testing.T) {
+	svc := openTestService(t)
+	settings := svc.Settings()
+	settings.UILanguage = config.LangSpanish
+	if _, err := svc.UpdateSettings(settings); err != nil {
+		t.Fatalf("UpdateSettings failed: %v", err)
+	}
+
+	if _, err := svc.CreatePage(service.ActorAgent, service.CreatePageInput{
+		Type:       model.PageTypeProject,
+		Slug:       "atlas",
+		Title:      "Atlas",
+		Body:       "Servicio principal.",
+		Repository: &model.RepositoryRef{Remote: "https://github.com/acme/atlas.git"},
+		Sources:    []model.Source{{Kind: model.SourceRepo, Ref: "README.md"}},
+	}); err != nil {
+		t.Fatalf("CreatePage(project) failed: %v", err)
+	}
+
+	note, err := svc.CreatePage(service.ActorUser, service.CreatePageInput{
+		Type:           model.PageTypeNote,
+		Title:          "Reunión de migración Q3",
+		Tags:           []string{"reunion", "arquitectura"},
+		Body:           "El jefe confirmó migración a PostgreSQL en Q3.",
+		LinkedProjects: []string{"atlas"},
+	})
+	if err != nil {
+		t.Fatalf("CreatePage(note) failed: %v", err)
+	}
+	if note.Author != model.AuthorUser || note.Review != model.ReviewReviewed || len(note.Tags) != 2 {
+		t.Fatalf("unexpected user note: %+v", note)
+	}
+
+	// Project detail and MCP context both expose LinkedNotes.
+	detail, err := svc.GetPage("atlas")
+	if err != nil || len(detail.LinkedNotes) != 1 || detail.LinkedNotes[0].Slug != note.Slug {
+		t.Fatalf("expected linked note in GetPage(atlas), got %+v err=%v", detail.LinkedNotes, err)
+	}
+	ctx, err := svc.GetProjectContext("atlas", "")
+	if err != nil || len(ctx.LinkedNotes) != 1 {
+		t.Fatalf("expected linked note in GetProjectContext, got %+v err=%v", ctx.LinkedNotes, err)
+	}
+
+	// User inline edit on an agent page marks it reviewed by user without requiring new sources.
+	updated, err := svc.UpdatePage(service.ActorUser, service.UpdatePageInput{
+		Slug: "atlas",
+		Body: "Servicio principal actualizado por el usuario.",
+	})
+	if err != nil {
+		t.Fatalf("UpdatePage(ActorUser) failed: %v", err)
+	}
+	if updated.Review != model.ReviewReviewed || updated.ReviewedBy != "user" {
+		t.Fatalf("expected user edit to mark reviewed by user, got %+v", updated)
+	}
+
+	// Project Pliego / Dossier includes project body and linked note.
+	filename, md, err := svc.ExportProjectDossier("atlas")
+	if err != nil {
+		t.Fatalf("ExportProjectDossier failed: %v", err)
+	}
+	if filename != "atlas-pliego.md" || !strings.Contains(md, "Reunión de migración Q3") {
+		t.Fatalf("unexpected dossier output: filename=%q md=%q", filename, md)
 	}
 }

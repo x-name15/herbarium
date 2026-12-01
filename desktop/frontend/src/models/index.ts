@@ -105,6 +105,7 @@ export type TWorkspaceRoute =
   | "technologies"
   | "concepts"
   | "requested-notes"
+  | "notes"
   | "review-queue"
   | "search"
   | "proposals"
@@ -175,6 +176,7 @@ export interface IPage {
   slug: string;
   title: string;
   category?: string;
+  tags?: string[];
   aliases?: string[];
   author: EAuthor;
   review: EReviewStatus;
@@ -201,6 +203,7 @@ export interface IPageSummary {
   type: EPageType;
   title: string;
   category?: string;
+  tags?: string[];
   aliases?: string[];
   author: EAuthor;
   review: EReviewStatus;
@@ -221,6 +224,7 @@ export interface IPageDetail {
   understanding_level?: EUnderstandingLevel;
   usages?: IPage[];
   inverse_relations?: IInverseRelation[];
+  linked_notes?: IPageSummary[];
 }
 
 /**
@@ -350,6 +354,29 @@ export interface IRegisterProjectInput {
   remote?: string;
   subpath?: string;
   summary?: string;
+}
+
+/**
+ * Input payload for POST /api/v1/pages when creating a free user note.
+ */
+export interface ICreateUserNoteInput {
+  title: string;
+  body: string;
+  tags?: string[];
+  linked_projects?: string[];
+  linked_technologies?: string[];
+  linked_concepts?: string[];
+}
+
+/**
+ * Input payload for PATCH /api/v1/pages/{slug} inline editing.
+ */
+export interface IUpdatePageInput {
+  title?: string;
+  category?: string;
+  tags?: string[];
+  aliases?: string[];
+  body?: string;
 }
 
 /**

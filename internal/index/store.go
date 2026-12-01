@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS pages (
 	type TEXT NOT NULL,
 	title TEXT NOT NULL,
 	category TEXT NOT NULL DEFAULT '',
+	tags_json TEXT NOT NULL DEFAULT '[]',
 	aliases_json TEXT NOT NULL,
 	author TEXT NOT NULL,
 	review TEXT NOT NULL,
@@ -59,6 +60,7 @@ type PageSummary struct {
 	Type        model.PageType     `json:"type"`
 	Title       string             `json:"title"`
 	Category    string             `json:"category,omitempty"`
+	Tags        []string           `json:"tags,omitempty"`
 	Aliases     []string           `json:"aliases,omitempty"`
 	Author      model.Author     `json:"author"`
 	Review      model.ReviewStatus `json:"review"`
@@ -108,8 +110,9 @@ func Open(dbPath string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("init index schema: %w", err)
 	}
-	// Migrate older index.db files lacking the category column.
+	// Migrate older index.db files lacking newer columns.
 	_, _ = db.Exec(`ALTER TABLE pages ADD COLUMN category TEXT NOT NULL DEFAULT ''`)
+	_, _ = db.Exec(`ALTER TABLE pages ADD COLUMN tags_json TEXT NOT NULL DEFAULT '[]'`)
 	return &Store{db: db}, nil
 }
 
@@ -198,13 +201,18 @@ func upsertPageTx(tx *sql.Tx, page model.Page) error {
 	if err != nil {
 		return fmt.Errorf("marshal aliases: %w", err)
 	}
+	tagsJSON, err := json.Marshal(page.Tags)
+	if err != nil {
+		return fmt.Errorf("marshal tags: %w", err)
+	}
 	_, err = tx.Exec(
-		`INSERT INTO pages (slug, type, title, category, aliases_json, author, review, reviewed_by, trust_label, project_slug, target_slug, updated)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO pages (slug, type, title, category, tags_json, aliases_json, author, review, reviewed_by, trust_label, project_slug, target_slug, updated)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		page.Slug,
 		string(page.Type),
 		page.Title,
 		page.Category,
+		string(tagsJSON),
 		string(aliasesJSON),
 		string(page.Author),
 		string(page.Review),
@@ -420,13 +428,13 @@ func (s *Store) ListPages(filterType model.PageType) ([]PageSummary, error) {
 	)
 	if filterType != "" {
 		rows, err = s.db.Query(
-			`SELECT slug, type, title, category, aliases_json, author, review, reviewed_by, trust_label, project_slug, target_slug, updated
+			`SELECT slug, type, title, category, tags_json, aliases_json, author, review, reviewed_by, trust_label, project_slug, target_slug, updated
 			 FROM pages WHERE type = ? ORDER BY title ASC`,
 			string(filterType),
 		)
 	} else {
 		rows, err = s.db.Query(
-			`SELECT slug, type, title, category, aliases_json, author, review, reviewed_by, trust_label, project_slug, target_slug, updated
+			`SELECT slug, type, title, category, tags_json, aliases_json, author, review, reviewed_by, trust_label, project_slug, target_slug, updated
 			 FROM pages ORDER BY type ASC, title ASC`,
 		)
 	}
@@ -440,7 +448,7 @@ func (s *Store) ListPages(filterType model.PageType) ([]PageSummary, error) {
 // UsagesForProject returns indexed usage pages linked to a project slug.
 func (s *Store) UsagesForProject(projectSlug string) ([]PageSummary, error) {
 	rows, err := s.db.Query(
-		`SELECT slug, type, title, category, aliases_json, author, review, reviewed_by, trust_label, project_slug, target_slug, updated
+		`SELECT slug, type, title, category, tags_json, aliases_json, author, review, reviewed_by, trust_label, project_slug, target_slug, updated
 		 FROM pages WHERE type = ? AND project_slug = ? ORDER BY target_slug ASC`,
 		string(model.PageTypeUsage), projectSlug,
 	)
@@ -454,7 +462,7 @@ func (s *Store) UsagesForProject(projectSlug string) ([]PageSummary, error) {
 // UsagesForTarget returns indexed usage pages pointing to a technology or concept slug.
 func (s *Store) UsagesForTarget(targetSlug string) ([]PageSummary, error) {
 	rows, err := s.db.Query(
-		`SELECT slug, type, title, category, aliases_json, author, review, reviewed_by, trust_label, project_slug, target_slug, updated
+		`SELECT slug, type, title, category, tags_json, aliases_json, author, review, reviewed_by, trust_label, project_slug, target_slug, updated
 		 FROM pages WHERE type = ? AND target_slug = ? ORDER BY project_slug ASC`,
 		string(model.PageTypeUsage), targetSlug,
 	)
@@ -505,9 +513,9 @@ func scanSummaries(rows *sql.Rows) ([]PageSummary, error) {
 	out := []PageSummary{}
 	for rows.Next() {
 		var ps PageSummary
-		var pageType, aliasesJSON, author, review, trustLabel string
+		var pageType, tagsJSON, aliasesJSON, author, review, trustLabel string
 		if err := rows.Scan(
-			&ps.Slug, &pageType, &ps.Title, &ps.Category, &aliasesJSON,
+			&ps.Slug, &pageType, &ps.Title, &ps.Category, &tagsJSON, &aliasesJSON,
 			&author, &review, &ps.ReviewedBy, &trustLabel,
 			&ps.ProjectSlug, &ps.TargetSlug, &ps.Updated,
 		); err != nil {
@@ -517,6 +525,7 @@ func scanSummaries(rows *sql.Rows) ([]PageSummary, error) {
 		ps.Author = model.Author(author)
 		ps.Review = model.ReviewStatus(review)
 		ps.TrustLabel = model.TrustLabel(trustLabel)
+		_ = json.Unmarshal([]byte(tagsJSON), &ps.Tags)
 		_ = json.Unmarshal([]byte(aliasesJSON), &ps.Aliases)
 		out = append(out, ps)
 	}

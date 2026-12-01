@@ -4,6 +4,16 @@ All notable changes to Herbarium are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-01 — Free User Notes, bidirectional Associated Notes, inline Markdown editor, and Project Pliego export
+
+### Added
+- **Free User Notes (`Notas` / `notes/`):** Unlocked sidebar workspace with live SSE counter, `NotesView` with free-form `#tags` filtering, quick 1-click templates (*Meeting / Context*, *Debug / Finding*, *Mermaid*, *PlantUML*), and links to Projects, Technologies, and Concepts.
+- **Bidirectional Associated Notes (`Notas asociadas`):** Projects, Technologies, and Concepts now display all linked `note` and `requested_note` pages in their detail sidebar with a **`+ New note here`** shortcut pre-linking the current page; `get_project_context` (MCP) also surfaces lightweight `linked_notes` summaries without body bloat.
+- **Inline Markdown Editor (`PageDetailView`):** Edit any page's title, category, tags, and Markdown body right inside Herbarium with a live **Write / Preview** toggle (including live Mermaid rendering); saving as the human user automatically marks the page as **Reviewed by you** (`reviewed_by: user`).
+- **One-click Project Pliego / Dossier Export (`GET /api/v1/projects/{slug}/dossier`):** Compiles a self-contained localized Markdown document (`<slug>-pliego.md` / `<slug>-dossier.md`) combining project overview, stack & architectural decisions, associated notes/diagrams, and sources.
+
+---
+
 ## [0.2.3] - 2026-12-01 — Page deletion, webhook event filters, and Settings quick-jump navigation
 
 ### Added

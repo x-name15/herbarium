@@ -28,7 +28,7 @@ Dependencies point strictly inward. Storage packages never import `service`, `ap
 | `internal/agents` | Embeds canonical low-token `AGENTS.md` instructions and portable `SKILL.md`, and installs global agent skills for Antigravity, Claude Code, Cursor, and Codex CLI. |
 | `internal/service` | Single business-rule layer shared by HTTP API and MCP. Enforces agent attribution, mandatory sources, deduplication, project isolation, vocabulary checks, per-garden `AGENTS.md` overrides, SSE live event fan-out, and optional outbound webhook dispatch. |
 | `internal/mcp` | Thin Streamable HTTP MCP server powered by `github.com/modelcontextprotocol/go-sdk`, injecting active `AGENTS.md` + garden `ui_language` in `ServerOptions.Instructions` and translating tool calls into `internal/service` under `ActorAgent`. |
-| `internal/api` | Thin HTTP JSON REST + SSE API (`/api/v1`, including `/api/v1/events` live stream, `/api/v1/requested-notes`, and `/api/v1/agents/*`) serving the local interface under `ActorUser`. |
+| `internal/api` | Thin HTTP JSON REST + SSE API (`/api/v1`, including `/api/v1/events` live stream, `DELETE /api/v1/pages/{slug}`, `/api/v1/requested-notes`, `/api/v1/webhooks/test`, and `/api/v1/agents/*`) serving the local interface under `ActorUser`. |
 | `internal/server` | Wires `api`, `mcp`, and optional static handlers into one localhost `http.Server` with graceful shutdown. |
 | `internal/tests` | Centralized black-box Go unit and integration test suite covering all packages. |
 | `cmd/herbarium` | Headless CLI entry point (`init`, `serve`, `rebuild-index`, `install-skill`, `version`). |
@@ -78,19 +78,20 @@ Trust (`Agent, sourced`, `Agent, no source`, `Reviewed by you`, `Reviewed by age
 
 `internal/api` maps these errors to deterministic JSON error payloads (`{"error": {"code": "...", "message": "..."}}`). `internal/mcp` returns structured MCP tool errors so agents can self-correct (for example, calling `propose_relation_type` on `ErrInvalidRelationType`).
 
-## 6. Implemented scope (`0.1.x` – `0.2.x`) vs. upcoming milestones
+## 6. Implemented scope (`0.1.x` – `0.3.0`) vs. upcoming milestones
 
-Shipped in `0.1.x` – `0.2.x`:
-- Projects, technologies (with optional `category` taxonomy), concepts, usage links with decisions, and requested notes with full UI creation/viewing.
+Shipped in `0.1.x` – `0.3.0`:
+- Projects, technologies (with optional `category` taxonomy), concepts, usage links with decisions, requested notes, and free-form user notes (`notes/`) with `#tags` and quick starter templates.
+- Bidirectional **Associated Notes** on Projects, Technologies, and Concepts (and lightweight `linked_notes` summaries in MCP `get_project_context`).
+- Inline Markdown editing with live **Write / Preview** (including Mermaid) and one-click **Project Pliego / Dossier** Markdown export (`GET /api/v1/projects/{slug}/dossier`).
 - Source attribution, clickable repository source links, derived trust labels, and the **Review Queue** (`unreviewed`, `new`, and stale `>90d` specimens).
 - Understanding levels (`state.db`) and on-demand JSON export.
 - Git-based project registration (remote URL normalization, monorepo subpath, local ID fallback).
 - Directed typed relations with automatic inverse lookup and proposal approval workflow.
 - Streamable HTTP MCP server with all 10 initial tools, dynamic `AGENTS.md` + active `ui_language` injection, per-garden `.herbarium/AGENTS.md` overrides, and one-click `SKILL.md` installer (UI + CLI).
-- 100% offline Wails v2 desktop app (bundled fonts, Material Symbols, Mermaid renderer with zoom & SVG export, optional local PlantUML renderer, native Win32 splash, localized system tray, SSE live sync, opt-in outbound webhooks, and manual Stable/Pre-release update check).
+- 100% offline Wails v2 desktop app (bundled fonts, Material Symbols, Mermaid renderer with zoom & SVG export, optional local PlantUML renderer, native Win32 splash, localized system tray, SSE live sync, two-step page deletion, opt-in outbound webhooks with event filters & test dispatch, and manual Stable/Pre-release update check across an 8-section Settings panel).
 
 Upcoming milestones:
-- Free-form user notes UI (`notes/`) and one-click Project Dossier (*Pliego*) Markdown export (`0.3.0`).
 - Interactive relationship map visualization and chronological Project Decision History timeline (`0.4.0`).
 - Automated cross-agent verification runner and dedicated ticket entity (Later).
 
