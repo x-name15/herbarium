@@ -27,6 +27,7 @@ import {
   openDesktopGarden,
   registerProject,
   rejectProposal,
+  updateDesktopPrefs,
   updateSettings,
   updateUnderstandingLevel,
 } from "./services/api";
@@ -67,6 +68,7 @@ export function App() {
   const [proposals, setProposals] = useState<IRelationProposal[]>([]);
   const [vocabulary, setVocabulary] = useState<IRelationTypeDef[]>([]);
   const [selectedDetail, setSelectedDetail] = useState<IPageDetail | null>(null);
+  const [booting, setBooting] = useState(true);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedMcp, setCopiedMcp] = useState(false);
@@ -126,6 +128,8 @@ export function App() {
       setVocabulary(vocab);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Unable to connect to Herbarium backend");
+    } finally {
+      setBooting(false);
     }
   }
 
@@ -145,6 +149,7 @@ export function App() {
 
   async function handleSaveSettings(next: IUserSettings) {
     const saved = await updateSettings(next);
+    await updateDesktopPrefs(saved.desktop.minimize_to_tray, saved.desktop.start_on_login);
     setSettings(saved);
     setLanguage(saved.ui_language);
     setTheme(saved.theme);
@@ -222,7 +227,13 @@ export function App() {
           </div>
         )}
 
-        {route === "onboarding" ? (
+        {booting ? (
+          <div class="min-h-screen flex flex-col items-center justify-center gap-3 text-secondary">
+            <span class="material-symbols-outlined text-primary text-[32px] animate-pulse">eco</span>
+            <div class="font-serif text-2xl text-on-surface">Herbarium</div>
+            <div class="font-mono text-xs">Starting local garden & MCP server...</div>
+          </div>
+        ) : route === "onboarding" ? (
           <OnboardingView
             t={t}
             language={language}
@@ -270,14 +281,30 @@ export function App() {
               await refreshAll();
             }}
           />
-        ) : route === "settings" && settings ? (
-          <SettingsView
-            t={t}
-            settings={settings}
-            gardenDir={health?.garden_dir ?? ""}
-            mcpUrl={mcpUrl}
-            onSave={handleSaveSettings}
-          />
+        ) : route === "settings" ? (
+          settings ? (
+            <SettingsView
+              t={t}
+              settings={settings}
+              gardenDir={health?.garden_dir ?? ""}
+              mcpUrl={mcpUrl}
+              onSave={handleSaveSettings}
+            />
+          ) : (
+            <div class="max-w-xl mx-auto px-6 py-12 text-center flex flex-col items-center gap-3">
+              <div class="font-serif text-2xl text-on-surface">{t.settings}</div>
+              <p class="text-xs text-secondary m-0">
+                {errorMsg ?? "Loading garden settings..."}
+              </p>
+              <button
+                type="button"
+                onClick={() => void refreshAll()}
+                class="px-3.5 py-1.5 rounded-md bg-primary text-on-primary text-xs font-medium cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          )
         ) : (
           <CatalogView
             t={t}

@@ -3,6 +3,7 @@ package server
 
 import (
 	"context"
+	"net"
 	"net/http"
 
 	"github.com/x-name15/herbarium/internal/api"
@@ -50,6 +51,11 @@ func (s *Server) Handler() http.Handler {
 // ListenAndServe starts serving HTTP traffic on the configured address.
 func (s *Server) ListenAndServe() error {
 	return s.httpServer.ListenAndServe()
+}
+
+// Serve accepts incoming connections on an already bound net.Listener.
+func (s *Server) Serve(ln net.Listener) error {
+	return s.httpServer.Serve(ln)
 }
 
 // Shutdown gracefully stops the HTTP server.

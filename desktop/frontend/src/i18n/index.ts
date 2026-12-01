@@ -42,6 +42,7 @@ export interface ITranslations {
   saveChanges: string;
   saved: string;
   copyMcpUrl: string;
+  copyMcpConfig: string;
   copied: string;
   onboardingWelcome: string;
   onboardingSubtitle: string;
@@ -145,6 +146,7 @@ const EN: ITranslations = {
   saveChanges: "Save Changes",
   saved: "Saved",
   copyMcpUrl: "Copy MCP URL",
+  copyMcpConfig: "Copy MCP JSON",
   copied: "Copied",
   onboardingWelcome: "Welcome to Herbarium",
   onboardingSubtitle: "Your local-first botanical field notebook for technical knowledge written alongside your coding agents.",
@@ -258,6 +260,7 @@ const ES: ITranslations = {
   saveChanges: "Guardar cambios",
   saved: "Guardado",
   copyMcpUrl: "Copiar URL MCP",
+  copyMcpConfig: "Copiar JSON MCP",
   copied: "Copiado",
   onboardingWelcome: "Bienvenido a Herbarium",
   onboardingSubtitle: "Tu cuaderno de campo botánico local-first para conocimiento técnico escrito junto a tus agentes de código.",

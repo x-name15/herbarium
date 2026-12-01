@@ -4,6 +4,22 @@ All notable changes to Herbarium are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.2] - 2026-12-01 — System tray, Wails CORS fix, startup loader, and dynamic MCP config copy
+
+### Added
+- Native Windows/macOS/Linux system tray (`desktop/tray.go`) with Herbarium leaf icon and actions to restore the window, inspect the live MCP endpoint, or quit cleanly.
+- Wails `SingleInstanceLock` so reopening the desktop executable focuses the existing hidden window instead of starting a conflicting instance.
+- Startup loading screen while connecting to the local garden and a dynamic **Copy MCP JSON** button in Settings reflecting active `tools_policy` permissions.
+
+### Changed
+- Renamed headless CLI release assets to `herbarium-cli_<version>_<os>_<arch>` to distinguish them cleanly from `herbarium-installer` and `herbarium-portable`.
+
+### Fixed
+- Allowed Wails WebView local origins (`http://wails.localhost`, `https://wails.localhost`, `wails://wails.localhost`) in `internal/api` CORS middleware so Settings and persisted `.herbarium/config.yaml` preferences load properly in the desktop binary.
+- Bound the HTTP/MCP TCP listener synchronously during `OpenGarden` (`internal/server`) to eliminate startup races and synced `minimize_to_tray` updates to OS `app.json`.
+
+---
+
 ## [0.1.1] - 2026-12-01 — Botanical app icon, Windows installer naming, and MCP setup guide
 
 ### Added

@@ -109,4 +109,13 @@ func TestAPIEndToEndWorkflow(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for invalid ui_language, got %d", rec.Code)
 	}
+
+	// Wails WebView2 origin must be accepted by local CORS middleware.
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/settings", nil)
+	req.Header.Set("Origin", "http://wails.localhost")
+	corsRec := httptest.NewRecorder()
+	h.ServeHTTP(corsRec, req)
+	if corsRec.Header().Get("Access-Control-Allow-Origin") != "http://wails.localhost" {
+		t.Fatalf("expected Wails origin CORS header, got %q", corsRec.Header().Get("Access-Control-Allow-Origin"))
+	}
 }
