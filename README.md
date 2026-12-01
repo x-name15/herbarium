@@ -1,4 +1,4 @@
-# <img src="desktop/build/appicon.png" alt="Herbarium" width="32" align="absmiddle" /> Herbarium
+# <img src="desktop/build/appicon.png" alt="Herbarium" width="55" align="absmiddle" /> Herbarium
 
 > A living knowledge collection, written by the agent that writes your code.
 
