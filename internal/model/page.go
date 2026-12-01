@@ -113,8 +113,8 @@ func (k SourceKind) Valid() bool {
 
 // Source records the provenance of a technical claim.
 type Source struct {
-	Kind SourceKind `yaml:"kind" json:"kind"`
-	Ref  string     `yaml:"ref,omitempty" json:"ref,omitempty"`
+	Kind SourceKind `yaml:"kind" json:"kind" jsonschema:"Evidence source kind: repo, docs, web, agent_knowledge, or user."`
+	Ref  string     `yaml:"ref,omitempty" json:"ref,omitempty" jsonschema:"Source reference (file path with optional @commit for repo, URL for docs/web); optional for agent_knowledge and user."`
 }
 
 // Validate checks that a source has a valid kind and required reference format.

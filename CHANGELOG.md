@@ -4,6 +4,28 @@ All notable changes to Herbarium are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.4] - 2026-12-01 — Offline fonts, real-time MCP sync, editable AGENTS.md, and instant Windows splash
+
+### Added
+- Pure-Go native Win32 startup splash window (`desktop/splash_windows.go`) launched before Wails/WebView2 initialization and dismissed automatically on `OnDomReady`, giving immediate visual feedback on double-click during Windows cold-start.
+- Real-time garden synchronization via Server-Sent Events (`GET /api/v1/events`) so pages, usages, and proposals written by MCP agents appear live in the UI, alongside a manual **Refresh** button in the sidebar.
+- Editable per-garden `AGENTS.md` instructions (`.herbarium/AGENTS.md`) via `GET/PUT/DELETE /api/v1/agents/instructions` and an in-app **Edit AGENTS.md** editor with **Reset to default** in **Settings -> Agents & Verification**; new MCP sessions automatically serve the customized prompt.
+- Offline-bundled `@fontsource` typography (`EB Garamond`, `Inter`, `JetBrains Mono`, `Manrope`) and `material-symbols` icons embedded directly inside the desktop binary so Herbarium works 100% offline with local AI agents.
+- Clickable `repo` source links in specimen detail views (resolving `path@commit` against GitHub/GitLab/Bitbucket remotes) plus one-click copy for local paths.
+- Explicit `jsonschema` descriptions for `model.Source` (`repo`, `docs`, `web`, `agent_knowledge`, `user`) and `service.CreatePageInput` fields so MCP agents see valid source kinds and page types directly in tool schemas.
+
+### Changed
+- Upgraded built-in `internal/agents/AGENTS.md` with structured Markdown templates per page type (`project`, `technology`, `concept`) and explicit source-kind rules for higher-quality, scannable agent notes.
+- Started the system tray before `wails.Run` and removed all external Google Fonts CDN links from `desktop/frontend/index.html`.
+- Tightened the Epistemic Trust card layout on specimen detail pages to eliminate excess whitespace.
+- Renamed Settings display title label from `"Vault Display Title"` to `"Cured Herbarium Title"` (`en`) / `"Nombre del herbario curado"` (`es`) to match the *Special Herbs* botanical inspiration.
+
+### Fixed
+- Injected `internal/version.Version`, `Commit`, and `BuildDate` via `-ldflags` during `wails build` in `.github/workflows/release.yml` so desktop releases display the real version instead of `vdev`.
+- Automatically registered `project` pages created via `create_page` (MCP or API) in `.herbarium/registry.json` so subsequent `get_project_context` and `record_decision` calls recognize them immediately.
+
+---
+
 ## [0.1.3] - 2026-12-01 — Embedded agent instructions, localized tray, instant startup, and clean quit
 
 ### Added

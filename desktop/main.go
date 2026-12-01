@@ -20,6 +20,9 @@ var assets embed.FS
 
 func main() {
 	app := NewApp()
+	splash := startSplash(app.UILanguage())
+	app.SetSplash(splash)
+	go app.startTray()
 
 	webviewDataDir := ""
 	if cfgDir, err := os.UserConfigDir(); err == nil {
@@ -43,6 +46,7 @@ func main() {
 			},
 		},
 		OnStartup:     app.Startup,
+		OnDomReady:    app.DomReady,
 		OnBeforeClose: app.BeforeClose,
 		OnShutdown:    app.Shutdown,
 		Bind: []any{

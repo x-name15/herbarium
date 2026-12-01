@@ -141,6 +141,7 @@ jobs:
         working-directory: desktop
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
         run: |
           if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
             choco install nsis -y --no-progress
@@ -148,7 +149,9 @@ jobs:
           if (Test-Path "C:\Program Files (x86)\NSIS") {
             $env:PATH = "C:\Program Files (x86)\NSIS;$env:PATH"
           }
-          wails build -s -tags desktop -nsis
+          $buildDate = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+          $ldflags = "-s -w -X github.com/x-name15/herbarium/internal/version.Version=${env:VERSION} -X github.com/x-name15/herbarium/internal/version.Commit=${env:COMMIT} -X github.com/x-name15/herbarium/internal/version.BuildDate=${buildDate}"
+          wails build -s -tags desktop -nsis -ldflags $ldflags
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem -Path build/bin
           New-Item -ItemType Directory -Force -Path ../dist-desktop | Out-Null

@@ -62,15 +62,15 @@ type RegisterProjectInput struct {
 
 // CreatePageInput defines parameters for creating a knowledge page.
 type CreatePageInput struct {
-	Type       model.PageType       `json:"type"`
-	Slug       string               `json:"slug,omitempty"`
-	Title      string               `json:"title"`
-	Aliases    []string             `json:"aliases,omitempty"`
-	Body       string               `json:"body"`
-	Sources    []model.Source       `json:"sources"`
-	Project    string               `json:"project,omitempty"`
-	Target     string               `json:"target,omitempty"`
-	Repository *model.RepositoryRef `json:"repository,omitempty"`
+	Type       model.PageType       `json:"type" jsonschema:"Page type: project, technology, concept, usage, requested_note, or note."`
+	Slug       string               `json:"slug,omitempty" jsonschema:"Optional canonical kebab-case slug; derived from title if omitted."`
+	Title      string               `json:"title" jsonschema:"Human-readable page title."`
+	Aliases    []string             `json:"aliases,omitempty" jsonschema:"Optional alternative names or abbreviations for deduplication and search."`
+	Body       string               `json:"body" jsonschema:"Concise Markdown content for the page."`
+	Sources    []model.Source       `json:"sources" jsonschema:"Mandatory list of evidence sources backing this page."`
+	Project    string               `json:"project,omitempty" jsonschema:"Required for usage pages: canonical project slug."`
+	Target     string               `json:"target,omitempty" jsonschema:"Required for usage pages: canonical technology or concept slug."`
+	Repository *model.RepositoryRef `json:"repository,omitempty" jsonschema:"Optional Git repository metadata for project pages."`
 }
 
 // UpdatePageInput defines parameters for updating an existing knowledge page.
@@ -119,14 +119,16 @@ type CreateRequestedNoteInput struct {
 
 // Service orchestrates all Herbarium stores under a single set of domain invariants.
 type Service struct {
-	mu     sync.RWMutex
-	cfg    config.Config
-	garden *garden.Store
-	vocab  *vocabulary.Store
-	reg    *registry.Store
-	state  *state.Store
-	index  *index.Store
-	now    func() time.Time
+	mu        sync.RWMutex
+	cfg       config.Config
+	garden    *garden.Store
+	vocab     *vocabulary.Store
+	reg       *registry.Store
+	state     *state.Store
+	index     *index.Store
+	now       func() time.Time
+	eventsMu  sync.Mutex
+	eventSubs map[chan GardenEvent]struct{}
 }
 
 // Open initializes all garden stores, rebuilds the derived FTS5 index, and returns a ready Service.
@@ -164,13 +166,14 @@ func Open(cfg config.Config) (*Service, error) {
 	}
 
 	svc := &Service{
-		cfg:    cfg,
-		garden: gStore,
-		vocab:  vStore,
-		reg:    rStore,
-		state:  stStore,
-		index:  idxStore,
-		now:    func() time.Time { return time.Now().UTC() },
+		cfg:       cfg,
+		garden:    gStore,
+		vocab:     vStore,
+		reg:       rStore,
+		state:     stStore,
+		index:     idxStore,
+		now:       func() time.Time { return time.Now().UTC() },
+		eventSubs: make(map[chan GardenEvent]struct{}),
 	}
 
 	if _, err := svc.RebuildIndex(); err != nil {
@@ -596,12 +599,31 @@ func (s *Service) CreatePage(actor ActorKind, req CreatePageInput) (model.Page, 
 		Body:       strings.TrimSpace(req.Body),
 	}
 
+	if page.Type == model.PageTypeProject {
+		remote := ""
+		subpath := ""
+		if page.Repository != nil {
+			remote = page.Repository.Remote
+			subpath = page.Repository.Subpath
+		}
+		entry, err := s.reg.Register(page.Slug, remote, subpath, s.now().Format(time.RFC3339))
+		if err != nil {
+			return model.Page{}, err
+		}
+		page.Repository = &model.RepositoryRef{
+			Remote:  entry.Remote,
+			Subpath: entry.Subpath,
+			LocalID: entry.LocalID,
+		}
+	}
+
 	if err := s.garden.WritePage(page); err != nil {
 		return model.Page{}, err
 	}
 	if err := s.index.UpsertPage(page); err != nil {
 		return model.Page{}, err
 	}
+	s.emitEvent("page_created", page.Slug)
 	return page, nil
 }
 
@@ -650,6 +672,7 @@ func (s *Service) UpdatePage(actor ActorKind, req UpdatePageInput) (model.Page, 
 	if err := s.index.UpsertPage(page); err != nil {
 		return model.Page{}, err
 	}
+	s.emitEvent("page_updated", page.Slug)
 	return page, nil
 }
 
@@ -680,6 +703,7 @@ func (s *Service) MarkReviewed(slug, reviewedBy string) (model.Page, error) {
 	if err := s.index.UpsertPage(page); err != nil {
 		return model.Page{}, err
 	}
+	s.emitEvent("page_reviewed", page.Slug)
 	return page, nil
 }
 
@@ -744,6 +768,7 @@ func (s *Service) linkPagesLocked(sourceSlug, targetSlug, relType, reason string
 	if err := s.index.UpsertPage(source); err != nil {
 		return model.Relation{}, err
 	}
+	s.emitEvent("relation_linked", source.Slug)
 	return rel, nil
 }
 
@@ -766,7 +791,7 @@ func (s *Service) ProposeRelationType(req ProposeRelationInput) (model.RelationP
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return s.vocab.AddProposal(model.RelationProposal{
+	prop, err := s.vocab.AddProposal(model.RelationProposal{
 		Name:         req.Name,
 		Meaning:      req.Meaning,
 		InverseLabel: req.InverseLabel,
@@ -776,6 +801,11 @@ func (s *Service) ProposeRelationType(req ProposeRelationInput) (model.RelationP
 		Reason:       req.Reason,
 		CreatedAt:    s.now().Format(time.RFC3339),
 	})
+	if err != nil {
+		return model.RelationProposal{}, err
+	}
+	s.emitEvent("proposal_created", prop.ID)
+	return prop, nil
 }
 
 // ApproveProposal approves a pending proposal, updates vocabulary/relations.yaml, and materializes any pending relation.
@@ -790,6 +820,7 @@ func (s *Service) ApproveProposal(id string) (model.RelationProposal, error) {
 	if prop.SourceSlug != "" && prop.TargetSlug != "" && prop.Reason != "" {
 		_, _ = s.linkPagesLocked(prop.SourceSlug, prop.TargetSlug, prop.Name, prop.Reason)
 	}
+	s.emitEvent("proposal_approved", prop.ID)
 	return prop, nil
 }
 
@@ -797,7 +828,12 @@ func (s *Service) ApproveProposal(id string) (model.RelationProposal, error) {
 func (s *Service) RejectProposal(id string) (model.RelationProposal, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.vocab.RejectProposal(id, s.now().Format(time.RFC3339))
+	prop, err := s.vocab.RejectProposal(id, s.now().Format(time.RFC3339))
+	if err != nil {
+		return model.RelationProposal{}, err
+	}
+	s.emitEvent("proposal_rejected", prop.ID)
+	return prop, nil
 }
 
 // RecordDecision appends a technical decision to a project's usage page, creating the usage page if needed.
@@ -888,6 +924,7 @@ func (s *Service) RecordDecision(actor ActorKind, req RecordDecisionInput) (mode
 	if err := s.index.UpsertPage(usagePage); err != nil {
 		return model.Page{}, err
 	}
+	s.emitEvent("decision_recorded", usagePage.Slug)
 	return usagePage, nil
 }
 
@@ -956,6 +993,7 @@ func (s *Service) CreateRequestedNote(actor ActorKind, req CreateRequestedNoteIn
 	if err := s.index.UpsertPage(page); err != nil {
 		return model.Page{}, err
 	}
+	s.emitEvent("requested_note_created", page.Slug)
 	return page, nil
 }
 
@@ -974,7 +1012,12 @@ func (s *Service) SetUnderstandingLevel(slug string, level model.UnderstandingLe
 	if page.Type != model.PageTypeTechnology && page.Type != model.PageTypeConcept && page.Type != model.PageTypeProject {
 		return model.LearningState{}, model.NewDomainError("unsupported_level_target", model.ErrValidation, fmt.Sprintf("understanding levels do not apply to %s pages", page.Type))
 	}
-	return s.state.Set(page.Slug, level, s.now().Format(time.RFC3339))
+	st, err := s.state.Set(page.Slug, level, s.now().Format(time.RFC3339))
+	if err != nil {
+		return model.LearningState{}, err
+	}
+	s.emitEvent("understanding_updated", page.Slug)
+	return st, nil
 }
 
 // ExportLearningState returns a portable JSON snapshot of state.db.

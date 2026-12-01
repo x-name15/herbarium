@@ -44,6 +44,25 @@ type App struct {
 	trayOpen   *systray.MenuItem
 	trayStatus *systray.MenuItem
 	trayQuit   *systray.MenuItem
+	splash     *splashHandle
+}
+
+// SetSplash attaches the native startup splash handle so DomReady can dismiss it.
+func (a *App) SetSplash(s *splashHandle) {
+	a.mu.Lock()
+	a.splash = s
+	a.mu.Unlock()
+}
+
+// DomReady dismisses the native startup splash screen once the Wails WebView UI is ready.
+func (a *App) DomReady(_ context.Context) {
+	a.mu.Lock()
+	s := a.splash
+	a.splash = nil
+	a.mu.Unlock()
+	if s != nil {
+		s.Close()
+	}
 }
 
 // NewApp loads the OS-level desktop launcher configuration.
@@ -87,14 +106,12 @@ func (a *App) MinimizeToTray() bool {
 	return a.appCfg.MinimizeToTray
 }
 
-// Startup saves the Wails context, launches the system tray icon, and opens any previously configured garden asynchronously so the window appears immediately.
+// Startup saves the Wails context and opens any previously configured garden asynchronously so the window appears immediately.
 func (a *App) Startup(ctx context.Context) {
 	a.mu.Lock()
 	a.ctx = ctx
 	gardenDir := a.appCfg.GardenDir
 	a.mu.Unlock()
-
-	go a.startTray()
 
 	if gardenDir != "" {
 		go func(dir string) {
@@ -133,11 +150,16 @@ func (a *App) QuitApp() {
 	a.mu.Lock()
 	a.quitting = true
 	ctx := a.ctx
+	splash := a.splash
+	a.splash = nil
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	a.stopLocked(shutdownCtx)
 	cancel()
 	a.mu.Unlock()
 
+	if splash != nil {
+		splash.Close()
+	}
 	systray.Quit()
 	if ctx != nil {
 		wailsRuntime.Quit(ctx)
@@ -152,8 +174,13 @@ func (a *App) QuitApp() {
 func (a *App) Shutdown(ctx context.Context) {
 	a.mu.Lock()
 	a.quitting = true
+	splash := a.splash
+	a.splash = nil
 	a.stopLocked(ctx)
 	a.mu.Unlock()
+	if splash != nil {
+		splash.Close()
+	}
 	systray.Quit()
 }
 

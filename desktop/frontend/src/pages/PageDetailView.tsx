@@ -1,9 +1,11 @@
+import { useState } from "preact/hooks";
 import {
   EPageType,
   EReviewStatus,
   ESourceKind,
   EUnderstandingLevel,
   IPageDetail,
+  ISource,
 } from "../models";
 import { ITranslations } from "../i18n";
 import { TrustBadge } from "../components/Badges";
@@ -40,6 +42,44 @@ function toExternalHref(raw?: string): string | null {
   return null;
 }
 
+function resolveRepoFileHref(ref?: string, repoRemote?: string): string | null {
+  if (!ref || !repoRemote) {
+    return null;
+  }
+  const direct = toExternalHref(ref);
+  if (direct) {
+    return direct;
+  }
+  const remoteHref = toExternalHref(repoRemote);
+  if (!remoteHref) {
+    return null;
+  }
+  const cleanRemote = remoteHref.replace(/\.git$/i, "").replace(/\/+$/, "");
+  const [rawPath, rawCommit] = ref.trim().split("@");
+  const cleanPath = rawPath.replace(/^\/+/, "");
+  if (!cleanPath) {
+    return null;
+  }
+  const branchOrCommit = rawCommit && /^[a-f0-9]{6,40}$/i.test(rawCommit) ? rawCommit : "HEAD";
+  if (/gitlab\.com/i.test(cleanRemote)) {
+    return `${cleanRemote}/-/blob/${branchOrCommit}/${cleanPath}`;
+  }
+  if (/bitbucket\.org/i.test(cleanRemote)) {
+    return `${cleanRemote}/src/${branchOrCommit}/${cleanPath}`;
+  }
+  return `${cleanRemote}/blob/${branchOrCommit}/${cleanPath}`;
+}
+
+function resolveSourceHref(src: ISource, repoRemote?: string): string | null {
+  if (src.kind === ESourceKind.Docs || src.kind === ESourceKind.Web) {
+    return toExternalHref(src.ref);
+  }
+  if (src.kind === ESourceKind.Repo) {
+    return resolveRepoFileHref(src.ref, repoRemote);
+  }
+  return toExternalHref(src.ref);
+}
+
 /**
  * Full specimen detail sheet with proportional epistemic & cognitive axes,
  * clickable repository/source links, and localized labels.
@@ -57,12 +97,19 @@ export function PageDetailView({
   onChangeLevel,
 }: TPageDetailViewProps) {
   const { page } = detail;
+  const [copiedSourceIdx, setCopiedSourceIdx] = useState<number | null>(null);
   const showLevelAxis =
     page.type === EPageType.Technology ||
     page.type === EPageType.Concept ||
     (page.type === EPageType.Project && projectLevelsEnabled);
 
   const repoHref = toExternalHref(page.repository?.remote);
+
+  async function handleCopySource(idx: number, ref: string) {
+    await navigator.clipboard.writeText(ref);
+    setCopiedSourceIdx(idx);
+    setTimeout(() => setCopiedSourceIdx(null), 1600);
+  }
 
   return (
     <div class="max-w-5xl mx-auto px-6 py-7 flex flex-col gap-5">
@@ -148,9 +195,9 @@ export function PageDetailView({
         )}
       </header>
 
-      {/* Proportional Epistemic & Cognitive Axes (aligned top-to-bottom, single horizontal row inside) */}
+      {/* Proportional Epistemic & Cognitive Axes */}
       <div class={`grid grid-cols-1 gap-4 items-stretch ${showLevelAxis ? "lg:grid-cols-2" : ""}`}>
-        <section class="bg-surface-low border border-hairline rounded-xl p-4 flex flex-col gap-3">
+        <section class="bg-surface-low border border-hairline rounded-xl p-4 flex flex-col gap-2.5">
           <div class="flex items-center justify-between gap-2">
             <span class="font-mono text-[11px] uppercase tracking-wider text-secondary">
               {t.trustAxisTitle}
@@ -159,8 +206,15 @@ export function PageDetailView({
               {t.sourcesCount(page.sources.length)}
             </span>
           </div>
-          <div class="flex items-center justify-between gap-2 bg-surface-lowest border border-hairline rounded-lg px-3 py-2">
-            <TrustBadge t={t} label={detail.trust_label} sourcesCount={page.sources.length} />
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-surface-lowest border border-hairline rounded-lg px-3 py-2">
+            <div class="flex flex-wrap items-center gap-3 min-w-0">
+              <TrustBadge t={t} label={detail.trust_label} sourcesCount={page.sources.length} />
+              <span class="text-xs text-secondary leading-snug">
+                {page.review === EReviewStatus.Reviewed
+                  ? t.trustReviewedHint
+                  : t.trustUnreviewedHint}
+              </span>
+            </div>
             {page.review !== EReviewStatus.Reviewed && (
               <button
                 type="button"
@@ -172,9 +226,6 @@ export function PageDetailView({
               </button>
             )}
           </div>
-          <p class="text-[11px] text-secondary m-0 leading-snug">
-            {page.review === EReviewStatus.Reviewed ? t.trustReviewedHint : t.trustUnreviewedHint}
-          </p>
         </section>
 
         {showLevelAxis && (
@@ -338,10 +389,7 @@ export function PageDetailView({
             <h3 class="font-serif text-lg text-on-surface mt-0 mb-3">{t.sourcesTitle}</h3>
             <div class="flex flex-col gap-2">
               {page.sources.map((src, idx) => {
-                const href =
-                  src.kind === ESourceKind.Docs || src.kind === ESourceKind.Web
-                    ? toExternalHref(src.ref)
-                    : null;
+                const href = resolveSourceHref(src, page.repository?.remote);
                 return (
                   <div
                     key={idx}
@@ -364,16 +412,29 @@ export function PageDetailView({
                         <span class="text-secondary">{t.noExternalRef}</span>
                       )}
                     </div>
-                    {href && (
+                    {href ? (
                       <a
                         href={href}
                         target="_blank"
                         rel="noreferrer"
                         class="text-secondary hover:text-primary shrink-0 mt-0.5"
-                        title={src.ref}
+                        title={href}
                       >
                         <span class="material-symbols-outlined text-[14px]">open_in_new</span>
                       </a>
+                    ) : (
+                      src.ref && (
+                        <button
+                          type="button"
+                          onClick={() => void handleCopySource(idx, src.ref!)}
+                          class="text-secondary hover:text-primary shrink-0 mt-0.5 cursor-pointer bg-transparent border-0 p-0"
+                          title={copiedSourceIdx === idx ? t.copied : t.copySourcePath}
+                        >
+                          <span class="material-symbols-outlined text-[14px]">
+                            {copiedSourceIdx === idx ? "check" : "content_copy"}
+                          </span>
+                        </button>
+                      )
                     )}
                   </div>
                 );

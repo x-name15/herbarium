@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import {
   EPageType,
   EProposalStatus,
@@ -23,6 +23,7 @@ import {
   fetchProposals,
   fetchSettings,
   fetchVocabulary,
+  getEventsStreamUrl,
   markPageReviewed,
   openDesktopGarden,
   registerProject,
@@ -95,7 +96,10 @@ export function App() {
   const [proposals, setProposals] = useState<IRelationProposal[]>([]);
   const [vocabulary, setVocabulary] = useState<IRelationTypeDef[]>([]);
   const [selectedDetail, setSelectedDetail] = useState<IPageDetail | null>(null);
+  const selectedSlugRef = useRef<string | null>(null);
   const [booting, setBooting] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [liveSynced, setLiveSynced] = useState(false);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedMcp, setCopiedMcp] = useState(false);
@@ -172,8 +176,45 @@ export function App() {
   }
 
   useEffect(() => {
+    selectedSlugRef.current = selectedDetail?.page.slug ?? null;
+  }, [selectedDetail]);
+
+  useEffect(() => {
     void refreshAll();
   }, []);
+
+  useEffect(() => {
+    if (booting || route === "onboarding") {
+      return;
+    }
+    const streamUrl = getEventsStreamUrl();
+    const source = new EventSource(streamUrl);
+    const onChanged = () => {
+      setLiveSynced(true);
+      setTimeout(() => setLiveSynced(false), 2400);
+      void refreshAll();
+      if (selectedSlugRef.current) {
+        void openPage(selectedSlugRef.current);
+      }
+    };
+    source.addEventListener("garden_changed", onChanged);
+    return () => {
+      source.removeEventListener("garden_changed", onChanged);
+      source.close();
+    };
+  }, [booting, route]);
+
+  async function handleManualRefresh() {
+    setRefreshing(true);
+    try {
+      await refreshAll();
+      if (selectedSlugRef.current) {
+        await openPage(selectedSlugRef.current);
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   async function openPage(slug: string) {
     setErrorMsg(null);
@@ -261,6 +302,9 @@ export function App() {
           onToggleTheme={(next) => void handleQuickThemeToggle(next)}
           onCopyMcpUrl={() => void handleCopyMcpUrl()}
           copiedMcp={copiedMcp}
+          onRefresh={() => void handleManualRefresh()}
+          refreshing={refreshing}
+          liveSynced={liveSynced}
         />
       )}
 

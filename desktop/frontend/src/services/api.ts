@@ -179,13 +179,54 @@ export function fetchHealth(): Promise<IHealthResponse> {
 }
 
 /**
- * Fetches the embedded low-token AGENTS.md instructions for copy-paste into coding agents.
+ * Fetches the active AGENTS.md instructions (custom override or embedded default).
  *
- * @returns Markdown instructions string.
+ * @returns Instructions markdown and whether a garden override is active.
  */
-export async function fetchAgentInstructions(): Promise<string> {
-  const data = await requestJson<{ instructions: string }>("/api/v1/agents/instructions");
-  return data.instructions;
+export async function fetchAgentInstructions(): Promise<{
+  instructions: string;
+  customized: boolean;
+}> {
+  return requestJson<{ instructions: string; customized: boolean }>("/api/v1/agents/instructions");
+}
+
+/**
+ * Saves a customized AGENTS.md override into .herbarium/AGENTS.md.
+ *
+ * @param instructions - Full Markdown instructions content.
+ * @returns Saved instructions payload.
+ */
+export async function saveAgentInstructions(instructions: string): Promise<{
+  instructions: string;
+  customized: boolean;
+}> {
+  return requestJson<{ instructions: string; customized: boolean }>("/api/v1/agents/instructions", {
+    method: "PUT",
+    body: JSON.stringify({ instructions }),
+  });
+}
+
+/**
+ * Resets AGENTS.md back to the built-in Herbarium default instructions.
+ *
+ * @returns Default instructions payload.
+ */
+export async function resetAgentInstructions(): Promise<{
+  instructions: string;
+  customized: boolean;
+}> {
+  return requestJson<{ instructions: string; customized: boolean }>("/api/v1/agents/instructions", {
+    method: "DELETE",
+  });
+}
+
+/**
+ * Returns the SSE endpoint URL for real-time garden mutation events.
+ *
+ * @returns EventSource URL for `/api/v1/events`.
+ */
+export function getEventsStreamUrl(): string {
+  return `${apiBaseUrl}/api/v1/events`;
 }
 
 /**

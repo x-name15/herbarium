@@ -4,11 +4,11 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 
-	"github.com/x-name15/herbarium/internal/agents"
 	"github.com/x-name15/herbarium/internal/config"
 	"github.com/x-name15/herbarium/internal/model"
 	"github.com/x-name15/herbarium/internal/service"
@@ -21,7 +21,10 @@ func NewHandler(svc *service.Service) http.Handler {
 	h := &handler{svc: svc}
 
 	mux.HandleFunc("GET /api/v1/health", h.health)
+	mux.HandleFunc("GET /api/v1/events", h.streamEvents)
 	mux.HandleFunc("GET /api/v1/agents/instructions", h.agentInstructions)
+	mux.HandleFunc("PUT /api/v1/agents/instructions", h.saveAgentInstructions)
+	mux.HandleFunc("DELETE /api/v1/agents/instructions", h.resetAgentInstructions)
 	mux.HandleFunc("GET /api/v1/settings", h.getSettings)
 	mux.HandleFunc("PUT /api/v1/settings", h.updateSettings)
 	mux.HandleFunc("GET /api/v1/pages", h.listPages)
@@ -70,9 +73,83 @@ func (h *handler) health(w http.ResponseWriter, _ *http.Request) {
 	})
 }
 
+func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "streaming unsupported", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	_, _ = fmt.Fprint(w, ": connected\n\n")
+	flusher.Flush()
+
+	ch, unsubscribe := h.svc.SubscribeEvents()
+	defer unsubscribe()
+
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case ev, open := <-ch:
+			if !open {
+				return
+			}
+			payload, err := json.Marshal(ev)
+			if err != nil {
+				continue
+			}
+			_, _ = fmt.Fprintf(w, "event: garden_changed\ndata: %s\n\n", payload)
+			flusher.Flush()
+		}
+	}
+}
+
 func (h *handler) agentInstructions(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{
-		"instructions": agents.Instructions(),
+	instructions, customized, err := h.svc.AgentInstructions()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"instructions": instructions,
+		"customized":   customized,
+	})
+}
+
+func (h *handler) saveAgentInstructions(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Instructions string `json:"instructions"`
+	}
+	if err := decodeJSON(r, &body); err != nil {
+		writeError(w, err)
+		return
+	}
+	if err := h.svc.SaveAgentInstructions(body.Instructions); err != nil {
+		writeError(w, err)
+		return
+	}
+	instructions, customized, err := h.svc.AgentInstructions()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"instructions": instructions,
+		"customized":   customized,
+	})
+}
+
+func (h *handler) resetAgentInstructions(w http.ResponseWriter, _ *http.Request) {
+	instructions, err := h.svc.ResetAgentInstructions()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"instructions": instructions,
+		"customized":   false,
 	})
 }
 

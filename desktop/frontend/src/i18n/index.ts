@@ -45,6 +45,15 @@ export interface ITranslations {
   copyMcpConfig: string;
   copyAgentPrompt: string;
   copied: string;
+  refreshLabel: string;
+  liveSyncNotice: string;
+  editAgentPrompt: string;
+  hideAgentPrompt: string;
+  saveAgentPrompt: string;
+  resetAgentPrompt: string;
+  customAgentBadge: string;
+  defaultAgentBadge: string;
+  copySourcePath: string;
   onboardingWelcome: string;
   onboardingSubtitle: string;
   createNewGarden: string;
@@ -152,6 +161,15 @@ const EN: ITranslations = {
   copyMcpConfig: "Copy MCP JSON",
   copyAgentPrompt: "Copy AGENTS.md",
   copied: "Copied",
+  refreshLabel: "Refresh",
+  liveSyncNotice: "Synced live",
+  editAgentPrompt: "Edit AGENTS.md",
+  hideAgentPrompt: "Hide editor",
+  saveAgentPrompt: "Save AGENTS.md",
+  resetAgentPrompt: "Reset to default",
+  customAgentBadge: "Customized",
+  defaultAgentBadge: "Built-in default",
+  copySourcePath: "Copy path",
   onboardingWelcome: "Welcome to Herbarium",
   onboardingSubtitle: "Your local-first botanical field notebook for technical knowledge written alongside your coding agents.",
   createNewGarden: "Create new garden",
@@ -189,7 +207,7 @@ const EN: ITranslations = {
   settingsSecAppearance: "1. Appearance & Language",
   settingsLanguageLabel: "Language",
   settingsThemeLabel: "Theme",
-  settingsVaultTitleLabel: "Vault Display Title",
+  settingsVaultTitleLabel: "Cured Herbarium Title",
   settingsSecDesktopMcp: "2. Desktop App & MCP Server",
   settingsMcpEndpointLabel: "MCP Endpoint",
   settingsMinimizeTrayTitle: "Minimize to System Tray on close",
@@ -269,6 +287,15 @@ const ES: ITranslations = {
   copyMcpConfig: "Copiar JSON MCP",
   copyAgentPrompt: "Copiar AGENTS.md",
   copied: "Copiado",
+  refreshLabel: "Recargar",
+  liveSyncNotice: "Sincronizado en vivo",
+  editAgentPrompt: "Editar AGENTS.md",
+  hideAgentPrompt: "Ocultar editor",
+  saveAgentPrompt: "Guardar AGENTS.md",
+  resetAgentPrompt: "Restaurar por defecto",
+  customAgentBadge: "Personalizado",
+  defaultAgentBadge: "Por defecto",
+  copySourcePath: "Copiar ruta",
   onboardingWelcome: "Bienvenido a Herbarium",
   onboardingSubtitle: "Tu cuaderno de campo botánico local-first para conocimiento técnico escrito junto a tus agentes de código.",
   createNewGarden: "Crear nuevo jardín",
@@ -306,7 +333,7 @@ const ES: ITranslations = {
   settingsSecAppearance: "1. Apariencia e Idioma",
   settingsLanguageLabel: "Idioma",
   settingsThemeLabel: "Tema",
-  settingsVaultTitleLabel: "Nombre visible del jardín",
+  settingsVaultTitleLabel: "Nombre del herbario curado",
   settingsSecDesktopMcp: "2. Aplicación de Escritorio y Servidor MCP",
   settingsMcpEndpointLabel: "Endpoint MCP",
   settingsMinimizeTrayTitle: "Minimizar a la bandeja del sistema al cerrar",

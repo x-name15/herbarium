@@ -185,3 +185,87 @@ func TestProjectIsolationDecisionsAndProposals(t *testing.T) {
 		t.Fatalf("expected precedent label on other project's usage, got %+v", hits)
 	}
 }
+
+func TestCreateProjectPageRegistersInRegistry(t *testing.T) {
+	svc := openTestService(t)
+
+	if _, err := svc.CreatePage(service.ActorAgent, service.CreatePageInput{
+		Type:  model.PageTypeProject,
+		Slug:  "herbarium",
+		Title: "Herbarium",
+		Body:  "Local-first notebook.",
+		Repository: &model.RepositoryRef{
+			Remote: "https://github.com/x-name15/herbarium.git",
+		},
+		Sources: []model.Source{{Kind: model.SourceRepo, Ref: "README.md"}},
+	}); err != nil {
+		t.Fatalf("CreatePage(project) failed: %v", err)
+	}
+
+	if _, err := svc.CreatePage(service.ActorAgent, service.CreatePageInput{
+		Type:    model.PageTypeTechnology,
+		Slug:    "wails-v2",
+		Title:   "Wails v2",
+		Body:    "Desktop wrapper for Go.",
+		Sources: []model.Source{{Kind: model.SourceDocs, Ref: "https://wails.io"}},
+	}); err != nil {
+		t.Fatalf("CreatePage(technology) failed: %v", err)
+	}
+
+	ctx, err := svc.GetProjectContext("https://github.com/x-name15/herbarium.git", "")
+	if err != nil {
+		t.Fatalf("GetProjectContext failed: %v", err)
+	}
+	if !ctx.Registered || ctx.Project == nil || ctx.Project.Slug != "herbarium" {
+		t.Fatalf("expected project created via CreatePage to be registered, got %+v", ctx)
+	}
+
+	usage, err := svc.RecordDecision(service.ActorAgent, service.RecordDecisionInput{
+		Project: "herbarium",
+		Target:  "wails-v2",
+		Chosen:  "Wails v2",
+		Why:     "Native OS webview with single Go codebase.",
+		Sources: []model.Source{{Kind: model.SourceRepo, Ref: "desktop/main.go"}},
+	})
+	if err != nil {
+		t.Fatalf("RecordDecision after CreatePage(project) failed: %v", err)
+	}
+	if usage.Slug != "herbarium--wails-v2" || len(usage.Decisions) != 1 {
+		t.Fatalf("unexpected usage page: %+v", usage)
+	}
+}
+
+func TestAgentInstructionsOverrideAndLiveEvents(t *testing.T) {
+	svc := openTestService(t)
+
+	events, unsub := svc.SubscribeEvents()
+	defer unsub()
+
+	defText, customized, err := svc.AgentInstructions()
+	if err != nil || customized || defText == "" {
+		t.Fatalf("expected non-empty default instructions, got customized=%v err=%v", customized, err)
+	}
+
+	customPrompt := "# Custom Herbarium Prompt\nAlways write in Spanish.\n"
+	if err := svc.SaveAgentInstructions(customPrompt); err != nil {
+		t.Fatalf("SaveAgentInstructions failed: %v", err)
+	}
+	got, customized, err := svc.AgentInstructions()
+	if err != nil || !customized || got != customPrompt {
+		t.Fatalf("expected customized prompt, got customized=%v err=%v", customized, err)
+	}
+
+	select {
+	case ev := <-events:
+		if ev.Kind != "agents_instructions_updated" {
+			t.Fatalf("unexpected event kind: %+v", ev)
+		}
+	default:
+		t.Fatal("expected live event after SaveAgentInstructions")
+	}
+
+	resetText, err := svc.ResetAgentInstructions()
+	if err != nil || resetText != defText {
+		t.Fatalf("ResetAgentInstructions failed: err=%v", err)
+	}
+}
