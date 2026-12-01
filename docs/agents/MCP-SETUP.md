@@ -71,9 +71,21 @@ claude mcp add --transport http herbarium http://127.0.0.1:4321/mcp
 
 ---
 
-## Agent Instructions
+## Agent Instructions & Automatic Skill (`SKILL.md`)
 
-Herbarium sends its embedded [`internal/agents/AGENTS.md`](../../internal/agents/AGENTS.md) instructions automatically during the MCP `initialize` handshake. You can also copy it in one click from **Settings -> Copy AGENTS.md** to paste into any agent's rules or skills.
+1. **MCP Handshake (`AGENTS.md`):** Herbarium sends its active [`AGENTS.md`](../../internal/agents/AGENTS.md) instructions plus the garden's configured `ui_language` (`es` / `en`) automatically during the MCP `initialize` handshake. You can inspect, edit (saved as `.herbarium/AGENTS.md`), reset, or copy it from **Settings -> 4. Agents & Verification**.
+2. **Automatic Agent Skill (`SKILL.md`):** For clients that do not always prioritize MCP server instructions automatically, install Herbarium's lightweight global skill ([`skills/herbarium/SKILL.md`](../../skills/herbarium/SKILL.md)) in one click from **Settings -> 4. Agents & Verification -> Automatic Agent Skill**, or via CLI:
+
+```bash
+herbarium install-skill antigravity   # ~/.gemini/config/skills/herbarium/SKILL.md
+herbarium install-skill claude        # ~/.claude/skills/herbarium/SKILL.md
+herbarium install-skill cursor        # ~/.cursor/rules/herbarium.mdc
+herbarium install-skill codex         # ~/.codex/skills/herbarium/SKILL.md
+```
+
+## Optional Outbound Webhooks (n8n / Automation)
+
+To trigger self-hosted n8n workflows or local scripts whenever an agent records a page or decision, configure `webhooks` in **Settings -> 2. Desktop App & MCP Server** (or `.herbarium/config.yaml`). Webhooks are opt-in and disabled by default.
 
 ## Custom port
 

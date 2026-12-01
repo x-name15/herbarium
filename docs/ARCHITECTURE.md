@@ -24,27 +24,31 @@ Dependencies point strictly inward. Storage packages never import `service`, `ap
 | `internal/registry` | Normalizes Git remote URLs, tracks monorepo subpaths, and assigns local IDs for repositories without remotes inside `.herbarium/registry.json`. |
 | `internal/state` | Persists understanding levels and transition timestamps in `.herbarium/state.db` (`modernc.org/sqlite`, no CGO) and exports them to JSON. |
 | `internal/index` | Maintains a rebuildable SQLite + FTS5 index (`.herbarium/index.db`) for full-text search, alias lookup, and forward/inverse relation queries. |
-| `internal/config` | Loads and validates runtime configuration from `.herbarium/config.yaml`, environment variables, and CLI flags. |
-| `internal/service` | Single business-rule layer shared by HTTP API and MCP. Enforces agent attribution, mandatory sources, deduplication, project isolation, and vocabulary checks. |
-| `internal/mcp` | Thin MCP server over HTTP powered by `github.com/modelcontextprotocol/go-sdk`, translating tool calls into `internal/service` operations under an agent actor context. |
-| `internal/api` | Thin HTTP JSON REST API (`/api/v1`) serving the local web interface under a user actor context. |
+| `internal/config` | Loads and validates runtime configuration from `.herbarium/config.yaml` (including `tools_policy`, `desktop.update_channel`, `diagrams`, and optional `webhooks`), OS launcher `%APPDATA%/Herbarium/app.json`, environment variables, and CLI flags. |
+| `internal/agents` | Embeds canonical low-token `AGENTS.md` instructions and portable `SKILL.md`, and installs global agent skills for Antigravity, Claude Code, Cursor, and Codex CLI. |
+| `internal/service` | Single business-rule layer shared by HTTP API and MCP. Enforces agent attribution, mandatory sources, deduplication, project isolation, vocabulary checks, per-garden `AGENTS.md` overrides, SSE live event fan-out, and optional outbound webhook dispatch. |
+| `internal/mcp` | Thin Streamable HTTP MCP server powered by `github.com/modelcontextprotocol/go-sdk`, injecting active `AGENTS.md` + garden `ui_language` in `ServerOptions.Instructions` and translating tool calls into `internal/service` under `ActorAgent`. |
+| `internal/api` | Thin HTTP JSON REST + SSE API (`/api/v1`, including `/api/v1/events` live stream, `/api/v1/requested-notes`, and `/api/v1/agents/*`) serving the local interface under `ActorUser`. |
 | `internal/server` | Wires `api`, `mcp`, and optional static handlers into one localhost `http.Server` with graceful shutdown. |
 | `internal/tests` | Centralized black-box Go unit and integration test suite covering all packages. |
-| `cmd/herbarium` | Headless CLI entry point (`init`, `serve`, `rebuild-index`, `version`). |
-| `desktop/` | Wails v2 native desktop shell (`main.go`, `app.go`, `tray.go`, `frontend/`) bundling Preact + TypeScript + Tailwind with Windows system tray. |
+| `cmd/herbarium` | Headless CLI entry point (`init`, `serve`, `rebuild-index`, `install-skill`, `version`). |
+| `desktop/` | Wails v2 native desktop shell (`main.go`, `app.go`, `tray.go`, `splash_windows.go`, `frontend/`) bundling Preact + TypeScript + Tailwind CSS v4 with 100% offline fonts/icons/Mermaid, native Win32 cold-start splash, and localized system tray. |
 
 ## 4. Data flow
 
-### Agent write flow (MCP)
+### Agent write flow (MCP) & live event fan-out
 
 ```text
 Coding Agent --(HTTP /mcp)--> internal/mcp (ActorAgent)
   --> internal/service (validate sources, slug/alias uniqueness, vocabulary, project isolation)
   --> internal/garden (atomic Markdown + YAML write)
   --> internal/index (incremental FTS5 & relation edge upsert)
+  --> event bus:
+        ├── SSE /api/v1/events --> Desktop UI refreshes live
+        └── Optional outbound webhooks (config.yaml -> webhooks[]) --> n8n / local scripts
 ```
 
-Every agent write is forced to `author: agent` and `review: unreviewed`. Empty `sources` are rejected; unsupported claims must explicitly declare `kind: agent_knowledge`.
+Every agent write is forced to `author: agent` and `review: unreviewed`. Empty `sources` are rejected; unsupported claims must explicitly declare `kind: agent_knowledge`. Creating a `project` page via `create_page` also registers it in `.herbarium/registry.json`.
 
 ### User read and review flow (Web UI)
 
@@ -74,21 +78,20 @@ Trust (`Agent, sourced`, `Agent, no source`, `Reviewed by you`, `Reviewed by age
 
 `internal/api` maps these errors to deterministic JSON error payloads (`{"error": {"code": "...", "message": "..."}}`). `internal/mcp` returns structured MCP tool errors so agents can self-correct (for example, calling `propose_relation_type` on `ErrInvalidRelationType`).
 
-## 6. V1 (0.1.0) scope
+## 6. Implemented scope (`0.1.x` – `0.2.x`) vs. upcoming milestones
 
-Included in `0.1.0`:
-- Projects, technologies, concepts, usage links with decisions, and requested-note storage/MCP creation.
-- Source attribution and derived trust labels.
+Shipped in `0.1.x` – `0.2.x`:
+- Projects, technologies (with optional `category` taxonomy), concepts, usage links with decisions, and requested notes with full UI creation/viewing.
+- Source attribution, clickable repository source links, derived trust labels, and the **Review Queue** (`unreviewed`, `new`, and stale `>90d` specimens).
 - Understanding levels (`state.db`) and on-demand JSON export.
 - Git-based project registration (remote URL normalization, monorepo subpath, local ID fallback).
 - Directed typed relations with automatic inverse lookup and proposal approval workflow.
-- MCP over HTTP with all 10 initial tools.
-- Local web interface for browsing, searching, reviewing, managing proposals, and setting understanding levels.
+- Streamable HTTP MCP server with all 10 initial tools, dynamic `AGENTS.md` + active `ui_language` injection, per-garden `.herbarium/AGENTS.md` overrides, and one-click `SKILL.md` installer (UI + CLI).
+- 100% offline Wails v2 desktop app (bundled fonts, Material Symbols, Mermaid renderer with zoom & SVG export, optional local PlantUML renderer, native Win32 splash, localized system tray, SSE live sync, opt-in outbound webhooks, and manual Stable/Pre-release update check).
 
-Explicitly deferred beyond `0.1.0`:
-- Requested-note UI and Mermaid/PlantUML viewers (`0.2.0`).
-- Free-form user notes UI (`0.3.0`).
-- Interactive relationship map visualization (`0.4.0`).
+Upcoming milestones:
+- Free-form user notes UI (`notes/`) and one-click Project Dossier (*Pliego*) Markdown export (`0.3.0`).
+- Interactive relationship map visualization and chronological Project Decision History timeline (`0.4.0`).
 - Automated cross-agent verification runner and dedicated ticket entity (Later).
 
 ## 7. Anti-bloat rule
