@@ -7,7 +7,7 @@
 | `0.1.x` | Core garden, SQLite state + FTS5 index, unified rules, 10 MCP tools, HTTP API, Wails desktop app (Light/Dark + tray + NSIS installer) | Released |
 | `0.2.x` | Requested notes UI, offline Mermaid & local PlantUML viewers, agent skill installer, Review Queue, Community links, and outbound webhooks | Released |
 | `0.3.0` | Free-form user notes area (`notes/`), bidirectional Associated Notes, inline Markdown editor, and Project Pliego/Dossier export | Released |
-| `0.4.0` | Interactive navigable relationship map filterable by project and chronological Project Decision History timeline | Planned |
+| `0.4.0` | Interactive navigable relationship map filterable by project and chronological Project Decision History timeline | Released |
 | Later | Automated agent verification mode, optional project-level understanding setting, dedicated ticket entity if needed | Deferred |
 
 ---

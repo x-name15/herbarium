@@ -222,13 +222,16 @@ export function Sidebar({
               )}
             </button>
 
-            <div class="flex items-center justify-between px-2.5 py-1.5 text-[13px] text-secondary/60 cursor-not-allowed">
+            <button
+              type="button"
+              class={navItemClass(route === "graph")}
+              onClick={() => onNavigate("graph")}
+            >
               <span class="flex items-center gap-2">
                 <span class="material-symbols-outlined text-[16px]">account_tree</span>
                 <span>{t.relationshipMap}</span>
               </span>
-              <span class="font-mono text-[10px] px-1.5 rounded bg-surface-container">v0.4</span>
-            </div>
+            </button>
           </nav>
         </div>
 

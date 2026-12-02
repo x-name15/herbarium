@@ -51,6 +51,7 @@ import {
   ReviewQueueView,
   STALE_THRESHOLD_DAYS,
 } from "./pages/ReviewQueueView";
+import { RelationshipMapView } from "./pages/RelationshipMapView";
 
 const LS_LANG_KEY = "herbarium:ui_language";
 const LS_THEME_KEY = "herbarium:theme";
@@ -115,6 +116,7 @@ export function App() {
   const [booting, setBooting] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [liveSynced, setLiveSynced] = useState(false);
+  const [graphRefreshSignal, setGraphRefreshSignal] = useState(0);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedMcp, setCopiedMcp] = useState(false);
@@ -196,6 +198,7 @@ export function App() {
       setUserNotes(notesList);
       setProposals(propsList);
       setVocabulary(vocab);
+      setGraphRefreshSignal((n) => n + 1);
       setBooting(false);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Unable to connect to Herbarium backend");
@@ -435,6 +438,14 @@ export function App() {
               await createRequestedNote(input);
               await refreshAll();
             }}
+          />
+        ) : route === "graph" ? (
+          <RelationshipMapView
+            t={t}
+            projects={projects}
+            resolvedTheme={resolvedTheme}
+            refreshSignal={graphRefreshSignal}
+            onSelectSlug={(slug) => void openPage(slug)}
           />
         ) : route === "review-queue" ? (
           <ReviewQueueView

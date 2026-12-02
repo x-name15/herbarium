@@ -4,6 +4,7 @@ import {
   ICreateRequestedNoteInput,
   ICreateUserNoteInput,
   IDesktopStatus,
+  IGraphPayload,
   IHealthResponse,
   IPageDetail,
   IPageSummary,
@@ -308,6 +309,25 @@ export async function updatePageInline(slug: string, input: IUpdatePageInput): P
  */
 export function getProjectDossierUrl(slug: string): string {
   return `${apiBaseUrl}/api/v1/projects/${encodeURIComponent(slug)}/dossier`;
+}
+
+/**
+ * Fetches the interactive mycelium relationship graph, optionally filtered by project.
+ *
+ * @param project      - Optional project slug filter.
+ * @param includeNotes - Include user notes and requested notes as graph nodes.
+ * @returns {@link IGraphPayload}.
+ */
+export function fetchGraph(project?: string, includeNotes = false): Promise<IGraphPayload> {
+  const params = new URLSearchParams();
+  if (project) {
+    params.set("project", project);
+  }
+  if (includeNotes) {
+    params.set("include_notes", "true");
+  }
+  const qs = params.toString();
+  return requestJson<IGraphPayload>(`/api/v1/graph${qs ? `?${qs}` : ""}`);
 }
 
 /**

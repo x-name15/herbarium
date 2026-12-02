@@ -4,6 +4,18 @@ All notable changes to Herbarium are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-02 — Interactive Relationship Map and Chronological Project Decision History
+
+### Added
+- **Interactive Relationship Map (`Mapa de Relaciones`):** Unlocked sidebar route backed by `GET /api/v1/graph` (`internal/service/graph.go`) and a pure-SVG offline mycelium graph (`RelationshipMapView.tsx`) featuring:
+  - Deterministic force-directed layout with node dragging, canvas panning, mouse-wheel zoom, and `+` / `-` / `Fit` controls.
+  - Project scope filter (`Entire garden` or per-project isolation), optional `Show notes` toggle, instant node search spotlight, and 1-hop hover neighborhood focus.
+  - Curved multi-edge separation with directional arrowheads, relation labels, and clickable edge/node inspector showing explicit connection reasons and one-click navigation.
+  - Visual **Needs study** dashed amber halo around technologies and concepts still in `new` or `seen` understanding stages.
+- **Chronological Project Decision History (*Archivo Histórico de Decisiones*):** Added a **By Technology / Timeline** switcher inside Project pages (`PageDetailView.tsx`) displaying all architectural decisions in reverse-chronological order with date, ticket, clickable technology/concept badge, rationale, and discarded alternatives.
+
+---
+
 ## [0.3.0] - 2026-12-01 — Free User Notes, bidirectional Associated Notes, inline Markdown editor, and Project Pliego export
 
 ### Added
