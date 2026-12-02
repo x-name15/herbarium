@@ -78,19 +78,19 @@ Trust (`Agent, sourced`, `Agent, no source`, `Reviewed by you`, `Reviewed by age
 
 `internal/api` maps these errors to deterministic JSON error payloads (`{"error": {"code": "...", "message": "..."}}`). `internal/mcp` returns structured MCP tool errors so agents can self-correct (for example, calling `propose_relation_type` on `ErrInvalidRelationType`).
 
-## 6. Implemented scope (`0.1.x` – `0.4.0`) vs. upcoming milestones
+## 6. Implemented scope (`0.1.x` – `0.4.1`) vs. upcoming milestones
 
-Shipped in `0.1.x` – `0.4.0`:
+Shipped in `0.1.x` – `0.4.1`:
 - Projects, technologies (with optional `category` taxonomy), concepts, usage links with decisions, requested notes, and free-form user notes (`notes/`) with `#tags` and quick starter templates.
-- Interactive **Relationship Map** (`GET /api/v1/graph` + pure-SVG mycelium graph with project filtering, study-status highlighting, edge reason inspector, drag/pan/zoom) and chronological **Project Decision History** timeline.
+- Project-scoped interactive **Relationship Map** (`GET /api/v1/graph` + pure-SVG mycelium graph with canonical curved multi-edge separation, dot-grid canvas, study-status halo highlighting, localized relation labels, edge/node & overview inspector, drag/pan/zoom/re-layout) and chronological **Project Decision History** timeline.
 - Bidirectional **Associated Notes** on Projects, Technologies, and Concepts (and lightweight `linked_notes` summaries in MCP `get_project_context`).
 - Inline Markdown editing with live **Write / Preview** (including Mermaid) and one-click **Project Pliego / Dossier** Markdown export (`GET /api/v1/projects/{slug}/dossier`).
 - Source attribution, clickable repository source links, derived trust labels, and the **Review Queue** (`unreviewed`, `new`, and stale `>90d` specimens).
 - Understanding levels (`state.db`) and on-demand JSON export.
 - Git-based project registration (remote URL normalization, monorepo subpath, local ID fallback).
 - Directed typed relations with automatic inverse lookup and proposal approval workflow.
-- Streamable HTTP MCP server with all 10 initial tools, dynamic `AGENTS.md` + active `ui_language` injection, per-garden `.herbarium/AGENTS.md` overrides, and one-click `SKILL.md` installer (UI + CLI).
-- 100% offline Wails v2 desktop app (bundled fonts, Material Symbols, Mermaid renderer with zoom & SVG export, optional local PlantUML renderer, native Win32 splash, localized system tray, SSE live sync, two-step page deletion, opt-in outbound webhooks with event filters & test dispatch, and manual Stable/Pre-release update check across an 8-section Settings panel).
+- Streamable HTTP MCP server with all 10 initial tools, dynamic `AGENTS.md` + active `ui_language` injection (including anti-transitive-dependency curation rules), per-garden `.herbarium/AGENTS.md` overrides, and one-click `SKILL.md` installer (UI + CLI).
+- 100% offline Wails v2 desktop app (bundled fonts, Material Symbols, Mermaid renderer with zoom & SVG export, optional local PlantUML renderer, native Win32 splash, localized system tray, SSE live sync, two-step page deletion, opt-in outbound webhooks with event filters & test dispatch, and manual Stable/Pre-release update check with explicit Pre-release confirmation across an 8-section Settings panel).
 
 Upcoming milestones:
 - Automated cross-agent verification runner and dedicated ticket entity (Later).

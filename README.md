@@ -4,9 +4,23 @@
 
 Herbarium is a local-first, single-user learning notebook that AI coding agents populate while working on your real tickets. It records what technologies and concepts you touch, how each project uses them, and why technical decisions were made — always with explicit sources — so you learn on the go without being left out of the process.
 
-**Current status:** `0.4.0` released — 100% offline-first Wails desktop app & Go CLI with hybrid Markdown + SQLite FTS5 storage, 10 MCP tools, interactive Relationship Map, chronological Project Decision History, free user notes (`notes/`), bidirectional associated notes, inline Markdown editing, offline Mermaid & local PlantUML diagrams, Review Queue, one-click Project Pliego/Dossier export, optional local webhooks (n8n), and one-click Agent Skill installer.
+**Current status:** `0.4.1` released — 100% offline-first Wails desktop app & Go CLI with hybrid Markdown + SQLite FTS5 storage, 10 MCP tools, project-scoped interactive Relationship Map, chronological Project Decision History, free user notes (`notes/`), bidirectional associated notes, inline Markdown editing, offline Mermaid & local PlantUML diagrams, Review Queue, one-click Project Pliego/Dossier export, optional local webhooks (n8n), guarded Stable/Pre-release update channel, and one-click Agent Skill installer.
 
-![Herbarium v0.1.5 Desktop Preview](.github/images/herbarium_0.1.5.png)
+![Herbarium v0.4 Desktop Preview](.github/images/herbarium_0.4.0.png)
+
+<details>
+<summary><strong>Explore more views (Relationship Map · Offline Mermaid Viewer · Concepts)</strong></summary>
+<br />
+
+| Interactive Relationship Map | Offline Mermaid & Diagram Viewer |
+| :---: | :---: |
+| ![Relationship Map](.github/images/relation_map.png) | ![Offline Mermaid Viewer](.github/images/mermaid_viewer.png) |
+
+| Concepts & Specimen Folio |
+| :---: |
+| ![Concepts View](.github/images/concepts.png) |
+
+</details>
 
 ---
 

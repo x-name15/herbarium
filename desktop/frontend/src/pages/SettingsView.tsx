@@ -63,6 +63,7 @@ export function SettingsView({
   const [copiedMcp, setCopiedMcp] = useState(false);
   const [copiedConfig, setCopiedConfig] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const [confirmingPrerelease, setConfirmingPrerelease] = useState(false);
   const [showAgentEditor, setShowAgentEditor] = useState(false);
   const [agentPromptDraft, setAgentPromptDraft] = useState("");
   const [agentPromptCustomized, setAgentPromptCustomized] = useState(false);
@@ -920,6 +921,11 @@ export function SettingsView({
                   key={ch.id}
                   type="button"
                   onClick={() => {
+                    if (ch.id === "prerelease" && updateChannel !== "prerelease") {
+                      setConfirmingPrerelease(true);
+                      return;
+                    }
+                    setConfirmingPrerelease(false);
                     setUpdateStatus(null);
                     setDraft({
                       ...draft,
@@ -946,6 +952,45 @@ export function SettingsView({
             </button>
           </div>
         </div>
+
+        {confirmingPrerelease && (
+          <div class="bg-tertiary-soft border border-tertiary-border rounded-lg p-3.5 flex flex-col gap-2.5 text-xs">
+            <div class="flex items-start gap-2">
+              <span class="material-symbols-outlined text-tertiary text-[18px] shrink-0 mt-0.5">
+                warning
+              </span>
+              <div class="flex flex-col gap-1">
+                <div class="font-medium text-on-surface">{t.prereleaseConfirmTitle}</div>
+                <p class="text-on-surface-variant leading-relaxed m-0">
+                  {t.prereleaseConfirmBody}
+                </p>
+              </div>
+            </div>
+            <div class="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmingPrerelease(false)}
+                class="px-3 py-1 rounded-md bg-surface-container border border-hairline text-xs text-secondary hover:text-on-surface cursor-pointer"
+              >
+                {t.cancelLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmingPrerelease(false);
+                  setUpdateStatus(null);
+                  setDraft({
+                    ...draft,
+                    desktop: { ...draft.desktop, update_channel: "prerelease" },
+                  });
+                }}
+                class="px-3 py-1 rounded-md bg-tertiary text-white text-xs font-medium hover:opacity-90 cursor-pointer"
+              >
+                {t.prereleaseConfirmAction}
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       <div class="sticky bottom-4 bg-surface-low border border-hairline rounded-xl px-5 py-3 flex items-center justify-between shadow-lg">

@@ -4,6 +4,18 @@ All notable changes to Herbarium are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2026-12-02 — Project-scoped Relationship Map polish, bidirectional edge curve fix, and Pre-release confirmation
+
+### Changed
+- **Project-scoped Relationship Map (`RelationshipMapView.tsx`):** Removed the cluttered whole-garden graph option so the map always focuses cleanly on a selected project; added a subtle dot-grid canvas, styled toggle pills (`Needs study`, `Notes`), localized node/edge counters and human-readable relation labels, a `Re-layout` button, and a live Project Map Overview list in the right inspector when no node or edge is selected.
+- **Agent curation instructions (`AGENTS.md`, `SKILL.md`):** Documented explicit stack-agnostic architectural granularity rules forbidding transitive dependency-tree / lockfile dumps from any package manager and guiding first-level libraries/packages to `technology` (`category: library`/`tool`).
+
+### Fixed
+- **Bidirectional edge label overlap:** Fixed quadratic Bézier curve offset math in `RelationshipMapView.tsx` to use a canonical normal vector so opposite-direction edges between the same node pair always bend apart cleanly without colliding labels.
+- **Pre-release channel safety (`SettingsView.tsx`):** Switching from **Stable** to **Pre-release** now requires an explicit confirmation step warning that pre-release builds may contain experimental changes or bugs.
+
+---
+
 ## [0.4.0] - 2026-12-02 — Interactive Relationship Map and Chronological Project Decision History
 
 ### Added

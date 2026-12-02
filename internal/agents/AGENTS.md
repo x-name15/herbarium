@@ -61,6 +61,7 @@ For each candidate that passed the curation gate (below):
 Skip Herbarium completely for:
 - Typo fixes, formatting, renaming variables, or trivial refactors with no new concepts or trade-offs.
 - Passing mentions of ubiquitous standard tools (e.g., `json`, `http`, `git`) unless a specific architectural decision was made about them.
+- **Transitive / sub-package dependency trees:** Never dump transitive dependency trees or lockfiles from any package manager (npm/yarn/pnpm, pip/uv/poetry, Go modules, Cargo, Maven/Gradle, Composer, NuGet, etc.) into Herbarium. Only document **first-level libraries or packages** the developer directly chooses, integrates, or studies (as `technology` with `category: library` or `tool`, optionally paired with a linked `note` or `requested_note`).
 - Temporary debugging steps or speculative approaches that were discarded before the final solution.
 - Repeating a decision or usage that is already recorded in `get_project_context`.
 

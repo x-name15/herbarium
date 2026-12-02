@@ -7,7 +7,7 @@
 | `0.1.x` | Core garden, SQLite state + FTS5 index, unified rules, 10 MCP tools, HTTP API, Wails desktop app (Light/Dark + tray + NSIS installer) | Released |
 | `0.2.x` | Requested notes UI, offline Mermaid & local PlantUML viewers, agent skill installer, Review Queue, Community links, and outbound webhooks | Released |
 | `0.3.0` | Free-form user notes area (`notes/`), bidirectional Associated Notes, inline Markdown editor, and Project Pliego/Dossier export | Released |
-| `0.4.0` | Interactive navigable relationship map filterable by project and chronological Project Decision History timeline | Released |
+| `0.4.x` | Project-scoped interactive relationship map, chronological Project Decision History timeline, guarded Pre-release channel confirmation, and agent package-granularity rules | Released |
 | Later | Automated agent verification mode, optional project-level understanding setting, dedicated ticket entity if needed | Deferred |
 
 ---
@@ -53,12 +53,13 @@
 
 ---
 
-## 0.4.0 — Relationship map & Decision History timeline
+## 0.4.x — Project-scoped Relationship map & Decision History timeline
 
-**What gets built:**
-- Interactive mycelium relationship graph built from indexed directed relations and usage links.
-- Project filter and visual distinction for pages whose understanding level is not yet `understood` or `mastered`.
+**What was built:**
+- Project-scoped interactive mycelium relationship graph (`GET /api/v1/graph` + `RelationshipMapView.tsx`) built from indexed directed relations, project usage links, and optional note links, with canonical curved multi-edge separation, dot-grid canvas, localized relation labels, `Re-layout`, and a live Project Map Overview inspector.
+- Visual **Needs study** dashed halo for pages whose understanding level is not yet `understood` or `mastered`.
 - Chronological **Project Decision History** timeline aggregating `decisions[]` across a project's usage pages (date, ticket, chosen option, rationale, and rejected alternatives).
+- Explicit confirmation prompt before switching to the **Pre-release** update channel in Settings, and explicit anti-transitive-dependency rules in `AGENTS.md` / `SKILL.md`.
 
 **Done when:**
-- Users can filter the graph by project, inspect relation reasons on edges, navigate directly to any node page, and review a project's chronological architecture decision history.
+- Users can inspect each project's dependency and relation map without whole-garden clutter, read relation reasons on edges without label overlap, navigate directly to any node page, and review a project's chronological architecture decision history.

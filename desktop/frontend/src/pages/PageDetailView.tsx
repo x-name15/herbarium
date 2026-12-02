@@ -579,7 +579,7 @@ export function PageDetailView({
               </div>
 
               {page.type === EPageType.Project && usageViewMode === "timeline" ? (
-                <div class="border-l-2 border-primary/40 pl-4 flex flex-col gap-4">
+                <div class="relative border-l-2 border-primary/35 ml-2.5 pl-6 py-1 flex flex-col gap-4">
                   {detail.usages
                     .flatMap((u) =>
                       (u.decisions ?? []).map((dec, idx) => ({
@@ -590,11 +590,23 @@ export function PageDetailView({
                       }))
                     )
                     .sort((a, b) => (b.dec.date || "").localeCompare(a.dec.date || ""))
-                    .map((entry) => (
+                    .map((entry, idx) => (
                       <div
                         key={entry.key}
                         class="bg-surface-lowest border border-hairline rounded-lg p-4 flex flex-col gap-2 relative"
                       >
+                        <span
+                          aria-hidden="true"
+                          class={`absolute -left-[31px] top-5 w-3 h-3 rounded-full ${
+                            idx === 0
+                              ? "bg-primary ring-4 ring-primary/20"
+                              : "bg-surface-low border-2 border-primary"
+                          }`}
+                        />
+                        <span
+                          aria-hidden="true"
+                          class="absolute -left-[19px] top-[25px] w-[19px] h-px bg-primary/35"
+                        />
                         <div class="flex flex-wrap items-center justify-between gap-2">
                           <div class="flex flex-wrap items-center gap-2">
                             <span class="font-mono text-[11px] text-tertiary font-medium">
