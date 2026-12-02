@@ -78,10 +78,11 @@ Trust (`Agent, sourced`, `Agent, no source`, `Reviewed by you`, `Reviewed by age
 
 `internal/api` maps these errors to deterministic JSON error payloads (`{"error": {"code": "...", "message": "..."}}`). `internal/mcp` returns structured MCP tool errors so agents can self-correct (for example, calling `propose_relation_type` on `ErrInvalidRelationType`).
 
-## 6. Implemented scope (`0.1.x` – `0.3.0`) vs. upcoming milestones
+## 6. Implemented scope (`0.1.x` – `0.4.0`) vs. upcoming milestones
 
-Shipped in `0.1.x` – `0.3.0`:
+Shipped in `0.1.x` – `0.4.0`:
 - Projects, technologies (with optional `category` taxonomy), concepts, usage links with decisions, requested notes, and free-form user notes (`notes/`) with `#tags` and quick starter templates.
+- Interactive **Relationship Map** (`GET /api/v1/graph` + pure-SVG mycelium graph with project filtering, study-status highlighting, edge reason inspector, drag/pan/zoom) and chronological **Project Decision History** timeline.
 - Bidirectional **Associated Notes** on Projects, Technologies, and Concepts (and lightweight `linked_notes` summaries in MCP `get_project_context`).
 - Inline Markdown editing with live **Write / Preview** (including Mermaid) and one-click **Project Pliego / Dossier** Markdown export (`GET /api/v1/projects/{slug}/dossier`).
 - Source attribution, clickable repository source links, derived trust labels, and the **Review Queue** (`unreviewed`, `new`, and stale `>90d` specimens).
@@ -92,7 +93,6 @@ Shipped in `0.1.x` – `0.3.0`:
 - 100% offline Wails v2 desktop app (bundled fonts, Material Symbols, Mermaid renderer with zoom & SVG export, optional local PlantUML renderer, native Win32 splash, localized system tray, SSE live sync, two-step page deletion, opt-in outbound webhooks with event filters & test dispatch, and manual Stable/Pre-release update check across an 8-section Settings panel).
 
 Upcoming milestones:
-- Interactive relationship map visualization and chronological Project Decision History timeline (`0.4.0`).
 - Automated cross-agent verification runner and dedicated ticket entity (Later).
 
 ## 7. Anti-bloat rule

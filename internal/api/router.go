@@ -47,6 +47,7 @@ func NewHandler(svc *service.Service) http.Handler {
 	mux.HandleFunc("GET /api/v1/projects/{slug}/dossier", h.exportProjectDossier)
 
 	mux.HandleFunc("GET /api/v1/search", h.searchPages)
+	mux.HandleFunc("GET /api/v1/graph", h.getGraph)
 
 	mux.HandleFunc("GET /api/v1/vocabulary", h.listVocabulary)
 	mux.HandleFunc("GET /api/v1/vocabulary/proposals", h.listProposals)
@@ -422,6 +423,17 @@ func (h *handler) searchPages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"results": results})
+}
+
+func (h *handler) getGraph(w http.ResponseWriter, r *http.Request) {
+	project := strings.TrimSpace(r.URL.Query().Get("project"))
+	includeNotes := r.URL.Query().Get("include_notes") == "true"
+	graph, err := h.svc.BuildGraph(project, includeNotes)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, graph)
 }
 
 func (h *handler) listVocabulary(w http.ResponseWriter, _ *http.Request) {

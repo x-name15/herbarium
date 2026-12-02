@@ -107,6 +107,7 @@ export type TWorkspaceRoute =
   | "requested-notes"
   | "notes"
   | "review-queue"
+  | "graph"
   | "search"
   | "proposals"
   | "settings";
@@ -398,6 +399,40 @@ export interface ISkillTarget {
   id: string;
   label: string;
   path: string;
+}
+
+/**
+ * Node in the interactive mycelium Relationship Map returned by GET /api/v1/graph.
+ */
+export interface IGraphNode {
+  slug: string;
+  title: string;
+  type: EPageType;
+  category?: string;
+  trust_label: ETrustLabel;
+  understanding_level?: EUnderstandingLevel;
+  needs_study: boolean;
+}
+
+/**
+ * Directed edge in the interactive Relationship Map.
+ */
+export interface IGraphEdge {
+  id: string;
+  source: string;
+  target: string;
+  kind: "relation" | "usage" | "note_link";
+  label: string;
+  reason: string;
+  decision_count?: number;
+}
+
+/**
+ * Complete graph response from GET /api/v1/graph.
+ */
+export interface IGraphPayload {
+  nodes: IGraphNode[];
+  edges: IGraphEdge[];
 }
 
 /**

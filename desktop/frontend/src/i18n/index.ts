@@ -54,6 +54,20 @@ export interface ITranslations {
   tagsFilterLabel: string;
   templateMeetingLabel: string;
   templateDebugLabel: string;
+  graphSubtitle: string;
+  graphAllGarden: string;
+  graphShowNotes: string;
+  graphHighlightStudy: string;
+  graphSearchNode: string;
+  graphFitView: string;
+  graphSelectHint: string;
+  graphOpenPage: string;
+  graphNeedsStudyBadge: string;
+  graphConnectionsTitle: string;
+  graphDecisionCount: (n: number) => string;
+  graphEmpty: string;
+  viewByTechLabel: string;
+  viewTimelineLabel: string;
   relationshipMap: string;
   searchPlaceholder: string;
   settings: string;
@@ -237,6 +251,20 @@ const EN: ITranslations = {
   tagsFilterLabel: "Tags",
   templateMeetingLabel: "Meeting / Context",
   templateDebugLabel: "Debug / Finding",
+  graphSubtitle: "Explore reasoned connections across projects, technologies, and concepts.",
+  graphAllGarden: "Entire garden",
+  graphShowNotes: "Show notes",
+  graphHighlightStudy: "Highlight unread (new / seen)",
+  graphSearchNode: "Focus node...",
+  graphFitView: "Fit",
+  graphSelectHint: "Click any node to preview it, or click any edge to inspect the reason behind the connection. Drag nodes to arrange.",
+  graphOpenPage: "Open page",
+  graphNeedsStudyBadge: "Needs study",
+  graphConnectionsTitle: "Connections",
+  graphDecisionCount: (n) => (n === 1 ? "1 decision" : `${n} decisions`),
+  graphEmpty: "No nodes to display for this filter yet.",
+  viewByTechLabel: "By Technology",
+  viewTimelineLabel: "Timeline",
   relationshipMap: "Relationship Map",
   searchPlaceholder: "Search",
   settings: "Settings",
@@ -444,6 +472,20 @@ const ES: ITranslations = {
   tagsFilterLabel: "Etiquetas",
   templateMeetingLabel: "Reunión / Contexto",
   templateDebugLabel: "Hallazgo / Debug",
+  graphSubtitle: "Explora las conexiones razonadas entre proyectos, tecnologías y conceptos.",
+  graphAllGarden: "Todo el jardín",
+  graphShowNotes: "Mostrar notas",
+  graphHighlightStudy: "Resaltar por estudiar (nuevo / visto)",
+  graphSearchNode: "Enfocar nodo...",
+  graphFitView: "Centrar",
+  graphSelectHint: "Haz clic en un nodo para ver su ficha o en una arista para leer la razón de la conexión. Arrastra los nodos para organizarlos.",
+  graphOpenPage: "Abrir ficha",
+  graphNeedsStudyBadge: "Por estudiar",
+  graphConnectionsTitle: "Conexiones",
+  graphDecisionCount: (n) => (n === 1 ? "1 decisión" : `${n} decisiones`),
+  graphEmpty: "No hay nodos que mostrar para este filtro.",
+  viewByTechLabel: "Por tecnología",
+  viewTimelineLabel: "Línea de tiempo",
   relationshipMap: "Mapa de Relaciones",
   searchPlaceholder: "Buscar",
   settings: "Ajustes",

@@ -390,4 +390,17 @@ func TestUserNotesLinkedBidirectionallyInlineEditAndDossier(t *testing.T) {
 	if filename != "atlas-pliego.md" || !strings.Contains(md, "Reunión de migración Q3") {
 		t.Fatalf("unexpected dossier output: filename=%q md=%q", filename, md)
 	}
+
+	// Graph builder returns project, notes (when enabled), and edges.
+	graphAll, err := svc.BuildGraph("", true)
+	if err != nil {
+		t.Fatalf("BuildGraph failed: %v", err)
+	}
+	if len(graphAll.Nodes) != 2 || len(graphAll.Edges) != 1 || graphAll.Edges[0].Kind != "note_link" {
+		t.Fatalf("unexpected graph with notes: %+v", graphAll)
+	}
+	graphNoNotes, err := svc.BuildGraph("atlas", false)
+	if err != nil || len(graphNoNotes.Nodes) != 1 || len(graphNoNotes.Edges) != 0 {
+		t.Fatalf("unexpected project-filtered graph without notes: %+v err=%v", graphNoNotes, err)
+	}
 }

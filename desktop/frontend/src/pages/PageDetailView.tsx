@@ -124,6 +124,7 @@ export function PageDetailView({
   const [editTags, setEditTags] = useState((page.tags ?? []).join(", "));
   const [editBody, setEditBody] = useState(page.body);
   const [savingEdit, setSavingEdit] = useState(false);
+  const [usageViewMode, setUsageViewMode] = useState<"by_tech" | "timeline">("by_tech");
 
   useEffect(() => {
     setEditing(false);
@@ -545,66 +546,146 @@ export function PageDetailView({
 
           {detail.usages && detail.usages.length > 0 && (
             <section class="bg-surface-low border border-hairline rounded-xl p-6 flex flex-col gap-4">
-              <h2 class="font-serif text-2xl text-on-surface m-0">
-                {page.type === EPageType.Project ? t.usagesTitle : t.usedInProjectsTitle}
-              </h2>
-
-              {detail.usages.map((usage) => (
-                <div
-                  key={usage.slug}
-                  class="bg-surface-lowest border border-hairline rounded-lg p-4 flex flex-col gap-3"
-                >
-                  <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="font-serif text-2xl text-on-surface m-0">
+                  {page.type === EPageType.Project ? t.usagesTitle : t.usedInProjectsTitle}
+                </h2>
+                {page.type === EPageType.Project && (
+                  <div class="inline-flex rounded-md border border-hairline bg-surface-container p-0.5 text-[11px] font-mono">
                     <button
                       type="button"
-                      onClick={() =>
-                        onNavigateSlug(
-                          page.type === EPageType.Project
-                            ? usage.target ?? usage.slug
-                            : usage.project ?? usage.slug
-                        )
-                      }
-                      class="font-serif text-xl text-primary hover:underline cursor-pointer bg-transparent border-0 p-0 text-left"
+                      onClick={() => setUsageViewMode("by_tech")}
+                      class={`px-2.5 py-1 rounded cursor-pointer ${
+                        usageViewMode === "by_tech"
+                          ? "bg-primary text-on-primary font-medium"
+                          : "text-on-surface-variant"
+                      }`}
                     >
-                      {usage.title}
+                      {t.viewByTechLabel}
                     </button>
-                    <span class="font-mono text-[11px] text-secondary">{usage.slug}</span>
+                    <button
+                      type="button"
+                      onClick={() => setUsageViewMode("timeline")}
+                      class={`px-2.5 py-1 rounded cursor-pointer ${
+                        usageViewMode === "timeline"
+                          ? "bg-primary text-on-primary font-medium"
+                          : "text-on-surface-variant"
+                      }`}
+                    >
+                      {t.viewTimelineLabel}
+                    </button>
                   </div>
+                )}
+              </div>
 
-                  {usage.body && (
-                    <p class="text-sm text-on-surface-variant m-0 leading-relaxed">
-                      {renderInlineCode(usage.body)}
-                    </p>
-                  )}
-
-                  {usage.decisions && usage.decisions.length > 0 && (
-                    <div class="flex flex-col gap-2.5 pt-2 border-t border-hairline">
-                      {usage.decisions.map((dec, idx) => (
-                        <div
-                          key={idx}
-                          class="border-l-2 border-primary pl-3.5 py-1 flex flex-col gap-1"
-                        >
-                          <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-sm font-medium text-on-surface">{dec.chosen}</span>
-                            <span class="font-mono text-[11px] text-tertiary">
-                              {dec.ticket ? `${dec.ticket} · ` : ""}
-                              {dec.date}
+              {page.type === EPageType.Project && usageViewMode === "timeline" ? (
+                <div class="border-l-2 border-primary/40 pl-4 flex flex-col gap-4">
+                  {detail.usages
+                    .flatMap((u) =>
+                      (u.decisions ?? []).map((dec, idx) => ({
+                        key: `${u.slug}-${idx}`,
+                        targetSlug: u.target ?? u.slug,
+                        usageTitle: u.title,
+                        dec,
+                      }))
+                    )
+                    .sort((a, b) => (b.dec.date || "").localeCompare(a.dec.date || ""))
+                    .map((entry) => (
+                      <div
+                        key={entry.key}
+                        class="bg-surface-lowest border border-hairline rounded-lg p-4 flex flex-col gap-2 relative"
+                      >
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <div class="flex flex-wrap items-center gap-2">
+                            <span class="font-mono text-[11px] text-tertiary font-medium">
+                              {entry.dec.date}
                             </span>
+                            {entry.dec.ticket && (
+                              <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface-container border border-hairline text-secondary">
+                                {entry.dec.ticket}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => onNavigateSlug(entry.targetSlug)}
+                              class="font-mono text-[11px] px-2 py-0.5 rounded bg-primary-soft text-primary hover:underline cursor-pointer border-0"
+                            >
+                              {entry.targetSlug}
+                            </button>
                           </div>
-                          <p class="text-xs text-on-surface-variant m-0">
-                            <strong>{t.whyLabel}:</strong> {dec.why}
-                          </p>
-                          {dec.alternatives && dec.alternatives.length > 0 && (
-                            <p class="text-xs text-secondary m-0">
-                              <strong>{t.alternativesLabel}:</strong> {dec.alternatives.join(" · ")}
-                            </p>
-                          )}
                         </div>
-                      ))}
-                    </div>
-                  )}
+                        <div class="text-sm font-medium text-on-surface">{entry.dec.chosen}</div>
+                        <p class="text-xs text-on-surface-variant m-0 leading-relaxed">
+                          <strong>{t.whyLabel}:</strong> {entry.dec.why}
+                        </p>
+                        {entry.dec.alternatives && entry.dec.alternatives.length > 0 && (
+                          <p class="text-xs text-secondary m-0">
+                            <strong>{t.alternativesLabel}:</strong>{" "}
+                            {entry.dec.alternatives.join(" · ")}
+                          </p>
+                        )}
+                      </div>
+                    ))}
                 </div>
-              ))}
+              ) : (
+                detail.usages.map((usage) => (
+                  <div
+                    key={usage.slug}
+                    class="bg-surface-lowest border border-hairline rounded-lg p-4 flex flex-col gap-3"
+                  >
+                    <div class="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onNavigateSlug(
+                            page.type === EPageType.Project
+                              ? usage.target ?? usage.slug
+                              : usage.project ?? usage.slug
+                          )
+                        }
+                        class="font-serif text-xl text-primary hover:underline cursor-pointer bg-transparent border-0 p-0 text-left"
+                      >
+                        {usage.title}
+                      </button>
+                      <span class="font-mono text-[11px] text-secondary">{usage.slug}</span>
+                    </div>
+
+                    {usage.body && (
+                      <p class="text-sm text-on-surface-variant m-0 leading-relaxed">
+                        {renderInlineCode(usage.body)}
+                      </p>
+                    )}
+
+                    {usage.decisions && usage.decisions.length > 0 && (
+                      <div class="flex flex-col gap-2.5 pt-2 border-t border-hairline">
+                        {usage.decisions.map((dec, idx) => (
+                          <div
+                            key={idx}
+                            class="border-l-2 border-primary pl-3.5 py-1 flex flex-col gap-1"
+                          >
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                              <span class="text-sm font-medium text-on-surface">{dec.chosen}</span>
+                              <span class="font-mono text-[11px] text-tertiary">
+                                {dec.ticket ? `${dec.ticket} · ` : ""}
+                                {dec.date}
+                              </span>
+                            </div>
+                            <p class="text-xs text-on-surface-variant m-0">
+                              <strong>{t.whyLabel}:</strong> {dec.why}
+                            </p>
+                            {dec.alternatives && dec.alternatives.length > 0 && (
+                              <p class="text-xs text-secondary m-0">
+                                <strong>{t.alternativesLabel}:</strong>{" "}
+                                {dec.alternatives.join(" · ")}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
             </section>
           )}
         </div>
