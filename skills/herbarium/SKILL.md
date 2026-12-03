@@ -11,7 +11,7 @@ When the `herbarium` MCP server is available, follow this low-token workflow aut
 - **Repository first:** Never let a Herbarium page contradict actual code in the repository.
 - **Never block delivery:** Solve the user's task first (or batch Herbarium writes right after decisions settle).
 - **Match garden language:** Check `ui_language` returned by `get_project_context` (or the MCP server instructions) and write all page titles, bodies, decision explanations, and relation reasons in that language (`es` or `en`).
-- **Skip trivial work:** Do NOT write for typo fixes, formatting, minor renames, or passing mentions of ubiquitous tools (`git`, `json`, `http`) with no architectural trade-off.
+- **Skip trivial work & transitive sub-packages:** Do NOT write for typo fixes, formatting, minor renames, passing mentions of ubiquitous tools (`git`, `json`, `http`), or transitive dependency trees / lockfiles from any package manager (npm, pip/uv/poetry, Go modules, Cargo, Maven/Gradle, etc.). Only document first-level libraries/packages the developer directly uses or studies (`technology` with `category: library`/`tool`).
 - **Valid `sources[].kind` values only:** `repo` (`path/to/file.ext` or `path@sha`), `docs` (`https://...`), `web` (`https://...`), `agent_knowledge`, or `user`.
 
 ## 2. 4-Step Low-Token Flow

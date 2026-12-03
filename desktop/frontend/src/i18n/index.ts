@@ -54,18 +54,50 @@ export interface ITranslations {
   tagsFilterLabel: string;
   templateMeetingLabel: string;
   templateDebugLabel: string;
+  templateRunbookLabel: string;
+  copyAiContextLabel: string;
+  addCommitLabel: string;
+  commitShaPlaceholder: string;
+  commitSummaryPlaceholder: string;
+  keyCommitsLabel: string;
+  timelineFilterAllTech: string;
+  timelineSearchPlaceholder: string;
+  projectMasteryLabel: (understood: number, total: number) => string;
+  addRelationLabel: string;
+  relationTargetLabel: string;
+  relationTypeLabel: string;
+  relationReasonPlaceholder: string;
+  gardenHealthTitle: string;
+  gardenHealthDesc: string;
+  scanGardenHealthLabel: string;
+  healthAllCleanLabel: string;
+  healthOrphansLabel: string;
+  healthBrokenLinksLabel: string;
+  healthUnsourcedLabel: string;
   graphSubtitle: string;
-  graphAllGarden: string;
+  graphProjectSelectorLabel: string;
+  graphNoProjects: string;
+  graphNodesEdgesCount: (nodes: number, edges: number) => string;
   graphShowNotes: string;
+  graphShowUsageEdges: string;
+  graphExportSvgLabel: string;
+  viewInMapLabel: string;
+  backToLabel: (target: string) => string;
   graphHighlightStudy: string;
   graphSearchNode: string;
   graphFitView: string;
+  graphRelayoutLabel: string;
   graphSelectHint: string;
+  graphOverviewTitle: string;
+  graphRelationLabel: (raw: string) => string;
   graphOpenPage: string;
   graphNeedsStudyBadge: string;
   graphConnectionsTitle: string;
   graphDecisionCount: (n: number) => string;
   graphEmpty: string;
+  prereleaseConfirmTitle: string;
+  prereleaseConfirmBody: string;
+  prereleaseConfirmAction: string;
   viewByTechLabel: string;
   viewTimelineLabel: string;
   relationshipMap: string;
@@ -251,18 +283,63 @@ const EN: ITranslations = {
   tagsFilterLabel: "Tags",
   templateMeetingLabel: "Meeting / Context",
   templateDebugLabel: "Debug / Finding",
-  graphSubtitle: "Explore reasoned connections across projects, technologies, and concepts.",
-  graphAllGarden: "Entire garden",
-  graphShowNotes: "Show notes",
-  graphHighlightStudy: "Highlight unread (new / seen)",
+  templateRunbookLabel: "Runbook / Commands",
+  copyAiContextLabel: "Copy AI Context",
+  addCommitLabel: "Commit",
+  commitShaPlaceholder: "Commit SHA (e.g. 45783a1)",
+  commitSummaryPlaceholder: "One-line summary of what changed",
+  keyCommitsLabel: "Key commits",
+  timelineFilterAllTech: "All technologies",
+  timelineSearchPlaceholder: "Filter by text, ticket, or SHA...",
+  projectMasteryLabel: (u, total) => `${u} / ${total} understood`,
+  addRelationLabel: "Relation",
+  relationTargetLabel: "Target page",
+  relationTypeLabel: "Relation type",
+  relationReasonPlaceholder: "Why are these two connected?",
+  gardenHealthTitle: "Garden Health Diagnostics",
+  gardenHealthDesc: "Scan for orphan technologies/concepts, broken note links, and unsourced agent entries.",
+  scanGardenHealthLabel: "Scan Garden",
+  healthAllCleanLabel: "Garden looks healthy — no orphans, broken links, or unsourced entries.",
+  healthOrphansLabel: "Orphan pages",
+  healthBrokenLinksLabel: "Broken links",
+  healthUnsourcedLabel: "Unsourced agent pages",
+  graphSubtitle: "Inspect the technologies, concepts, and reasoned dependencies of a specific project.",
+  graphProjectSelectorLabel: "Project",
+  graphNoProjects: "Register a project first to explore its dependency and relationship map.",
+  graphNodesEdgesCount: (n, e) => `${n} ${n === 1 ? "node" : "nodes"} · ${e} ${e === 1 ? "edge" : "edges"}`,
+  graphShowNotes: "Notes",
+  graphShowUsageEdges: "Usage",
+  graphExportSvgLabel: "Export map as SVG",
+  viewInMapLabel: "Map",
+  backToLabel: (target) => `Back to ${target}`,
+  graphHighlightStudy: "Needs study",
   graphSearchNode: "Focus node...",
   graphFitView: "Fit",
-  graphSelectHint: "Click any node to preview it, or click any edge to inspect the reason behind the connection. Drag nodes to arrange.",
+  graphRelayoutLabel: "Re-layout",
+  graphSelectHint: "Click any node or edge to inspect its reason. Drag nodes to arrange, double-click to open.",
+  graphOverviewTitle: "Project Map Overview",
+  graphRelationLabel: (raw) => {
+    const map: Record<string, string> = {
+      uses: "uses",
+      depends_on: "depends on",
+      implements: "implements",
+      part_of: "part of",
+      alternative_to: "alternative to",
+      complements: "complements",
+      requires: "requires",
+      note: "note",
+    };
+    return map[raw] ?? raw.replace(/_/g, " ");
+  },
   graphOpenPage: "Open page",
   graphNeedsStudyBadge: "Needs study",
   graphConnectionsTitle: "Connections",
   graphDecisionCount: (n) => (n === 1 ? "1 decision" : `${n} decisions`),
-  graphEmpty: "No nodes to display for this filter yet.",
+  graphEmpty: "No connections recorded for this project yet.",
+  prereleaseConfirmTitle: "Switch to Pre-release channel?",
+  prereleaseConfirmBody:
+    "Pre-release builds include experimental features that are still being tested and may contain bugs or breaking UI changes. You can switch back to Stable at any time.",
+  prereleaseConfirmAction: "Yes, enable Pre-release",
   viewByTechLabel: "By Technology",
   viewTimelineLabel: "Timeline",
   relationshipMap: "Relationship Map",
@@ -472,18 +549,63 @@ const ES: ITranslations = {
   tagsFilterLabel: "Etiquetas",
   templateMeetingLabel: "Reunión / Contexto",
   templateDebugLabel: "Hallazgo / Debug",
-  graphSubtitle: "Explora las conexiones razonadas entre proyectos, tecnologías y conceptos.",
-  graphAllGarden: "Todo el jardín",
-  graphShowNotes: "Mostrar notas",
-  graphHighlightStudy: "Resaltar por estudiar (nuevo / visto)",
+  templateRunbookLabel: "Runbook / Comandos",
+  copyAiContextLabel: "Copiar contexto IA",
+  addCommitLabel: "Commit",
+  commitShaPlaceholder: "SHA del commit (ej. 45783a1)",
+  commitSummaryPlaceholder: "Resumen breve en 1 línea",
+  keyCommitsLabel: "Commits clave",
+  timelineFilterAllTech: "Todas las tecnologías",
+  timelineSearchPlaceholder: "Filtrar por texto, ticket o SHA...",
+  projectMasteryLabel: (u, total) => `${u} / ${total} entendidos`,
+  addRelationLabel: "Relación",
+  relationTargetLabel: "Página destino",
+  relationTypeLabel: "Tipo de relación",
+  relationReasonPlaceholder: "¿Por qué se conectan estas dos fichas?",
+  gardenHealthTitle: "Salud del Jardín",
+  gardenHealthDesc: "Detecta tecnologías/conceptos huérfanos, enlaces rotos en notas y entradas de agente sin fuentes.",
+  scanGardenHealthLabel: "Analizar jardín",
+  healthAllCleanLabel: "Jardín sano — sin huérfanos, enlaces rotos ni entradas sin fuentes.",
+  healthOrphansLabel: "Páginas huérfanas",
+  healthBrokenLinksLabel: "Enlaces rotos",
+  healthUnsourcedLabel: "Agente sin fuentes",
+  graphSubtitle: "Explora las tecnologías, conceptos y dependencias razonadas de cada proyecto.",
+  graphProjectSelectorLabel: "Proyecto",
+  graphNoProjects: "Registra un proyecto primero para explorar su mapa de dependencias y relaciones.",
+  graphNodesEdgesCount: (n, e) => `${n} ${n === 1 ? "nodo" : "nodos"} · ${e} ${e === 1 ? "conexión" : "conexiones"}`,
+  graphShowNotes: "Notas",
+  graphShowUsageEdges: "Uso",
+  graphExportSvgLabel: "Exportar mapa como SVG",
+  viewInMapLabel: "Mapa",
+  backToLabel: (target) => `Volver a ${target}`,
+  graphHighlightStudy: "Por estudiar",
   graphSearchNode: "Enfocar nodo...",
   graphFitView: "Centrar",
-  graphSelectHint: "Haz clic en un nodo para ver su ficha o en una arista para leer la razón de la conexión. Arrastra los nodos para organizarlos.",
+  graphRelayoutLabel: "Reordenar",
+  graphSelectHint: "Haz clic en un nodo o conexión para leer su razón. Arrastra nodos para organizar, doble clic para abrir.",
+  graphOverviewTitle: "Resumen del mapa",
+  graphRelationLabel: (raw) => {
+    const map: Record<string, string> = {
+      uses: "usa",
+      depends_on: "depende de",
+      implements: "implementa",
+      part_of: "parte de",
+      alternative_to: "alternativa a",
+      complements: "complementa",
+      requires: "requiere",
+      note: "nota",
+    };
+    return map[raw] ?? raw.replace(/_/g, " ");
+  },
   graphOpenPage: "Abrir ficha",
   graphNeedsStudyBadge: "Por estudiar",
   graphConnectionsTitle: "Conexiones",
   graphDecisionCount: (n) => (n === 1 ? "1 decisión" : `${n} decisiones`),
-  graphEmpty: "No hay nodos que mostrar para este filtro.",
+  graphEmpty: "Aún no hay conexiones registradas para este proyecto.",
+  prereleaseConfirmTitle: "¿Cambiar al canal Pre-release?",
+  prereleaseConfirmBody:
+    "Las versiones pre-release incluyen funciones experimentales aún en pruebas y pueden presentar errores o cambios inesperados. Puedes volver a Estable cuando quieras.",
+  prereleaseConfirmAction: "Sí, activar Pre-release",
   viewByTechLabel: "Por tecnología",
   viewTimelineLabel: "Línea de tiempo",
   relationshipMap: "Mapa de Relaciones",

@@ -210,14 +210,22 @@ type RepositoryRef struct {
 	LocalID string `yaml:"local_id,omitempty" json:"local_id,omitempty"`
 }
 
+// CommitRef references an important Git commit that materialized or refined a decision.
+type CommitRef struct {
+	SHA     string `yaml:"sha" json:"sha" jsonschema:"Git commit SHA (short or full, e.g. 45783a1)."`
+	Summary string `yaml:"summary" json:"summary" jsonschema:"One-line summary of what this commit changed or delivered."`
+	Date    string `yaml:"date,omitempty" json:"date,omitempty" jsonschema:"Optional commit date (YYYY-MM-DD)."`
+}
+
 // Decision records a technical choice on a project's usage link.
 type Decision struct {
-	Chosen       string   `yaml:"chosen" json:"chosen"`
-	Why          string   `yaml:"why" json:"why"`
-	Alternatives []string `yaml:"alternatives,omitempty" json:"alternatives,omitempty"`
-	Ticket       string   `yaml:"ticket,omitempty" json:"ticket,omitempty"`
-	Date         string   `yaml:"date" json:"date"`
-	Sources      []Source `yaml:"sources" json:"sources"`
+	Chosen       string      `yaml:"chosen" json:"chosen"`
+	Why          string      `yaml:"why" json:"why"`
+	Alternatives []string    `yaml:"alternatives,omitempty" json:"alternatives,omitempty"`
+	Ticket       string      `yaml:"ticket,omitempty" json:"ticket,omitempty"`
+	Date         string      `yaml:"date" json:"date"`
+	Sources      []Source    `yaml:"sources" json:"sources"`
+	Commits      []CommitRef `yaml:"commits,omitempty" json:"commits,omitempty"`
 }
 
 // Validate checks required decision fields and sources.

@@ -108,15 +108,16 @@ type ProposeRelationInput struct {
 
 // RecordDecisionInput defines parameters for recording a technical decision on a project usage link.
 type RecordDecisionInput struct {
-	Project      string         `json:"project"`
-	Subpath      string         `json:"subpath,omitempty"`
-	Target       string         `json:"target"`
-	Chosen       string         `json:"chosen"`
-	Why          string         `json:"why"`
-	Alternatives []string       `json:"alternatives,omitempty"`
-	Ticket       string         `json:"ticket,omitempty"`
-	Sources      []model.Source `json:"sources"`
-	UsageBody    string         `json:"usage_body,omitempty"`
+	Project      string            `json:"project"`
+	Subpath      string            `json:"subpath,omitempty"`
+	Target       string            `json:"target"`
+	Chosen       string            `json:"chosen"`
+	Why          string            `json:"why"`
+	Alternatives []string          `json:"alternatives,omitempty"`
+	Ticket       string            `json:"ticket,omitempty"`
+	Sources      []model.Source    `json:"sources"`
+	Commits      []model.CommitRef `json:"commits,omitempty" jsonschema:"Optional important Git commits nested under this decision."`
+	UsageBody    string            `json:"usage_body,omitempty"`
 }
 
 // CreateRequestedNoteInput defines parameters for creating a requested note page.
@@ -940,6 +941,7 @@ func (s *Service) RecordDecision(actor ActorKind, req RecordDecisionInput) (mode
 	}
 
 	today := s.now().Format("2006-01-02")
+	cleanCommits := normalizeCommits(req.Commits, today)
 	decision := model.Decision{
 		Chosen:       strings.TrimSpace(req.Chosen),
 		Why:          strings.TrimSpace(req.Why),
@@ -947,6 +949,7 @@ func (s *Service) RecordDecision(actor ActorKind, req RecordDecisionInput) (mode
 		Ticket:       strings.TrimSpace(req.Ticket),
 		Date:         today,
 		Sources:      req.Sources,
+		Commits:      cleanCommits,
 	}
 	if err := decision.Validate(); err != nil {
 		return model.Page{}, err
@@ -999,7 +1002,18 @@ func (s *Service) RecordDecision(actor ActorKind, req RecordDecisionInput) (mode
 		}
 	}
 
-	usagePage.Decisions = append(usagePage.Decisions, decision)
+	mergedIntoExisting := false
+	for i := range usagePage.Decisions {
+		if strings.EqualFold(strings.TrimSpace(usagePage.Decisions[i].Chosen), decision.Chosen) && len(decision.Commits) > 0 {
+			usagePage.Decisions[i].Commits = mergeCommits(usagePage.Decisions[i].Commits, decision.Commits)
+			usagePage.Decisions[i].Sources = mergeSources(usagePage.Decisions[i].Sources, decision.Sources)
+			mergedIntoExisting = true
+			break
+		}
+	}
+	if !mergedIntoExisting {
+		usagePage.Decisions = append(usagePage.Decisions, decision)
+	}
 	if err := s.garden.WritePage(usagePage); err != nil {
 		return model.Page{}, err
 	}
@@ -1008,6 +1022,80 @@ func (s *Service) RecordDecision(actor ActorKind, req RecordDecisionInput) (mode
 	}
 	s.emitEvent("decision_recorded", usagePage.Slug)
 	return usagePage, nil
+}
+
+// AttachDecisionCommit appends an important Git commit reference under an existing decision on a usage page.
+func (s *Service) AttachDecisionCommit(usageSlug string, decisionIdx int, commit model.CommitRef) (model.Page, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	usagePage, err := s.garden.ReadPage(model.PageTypeUsage, strings.TrimSpace(usageSlug))
+	if err != nil {
+		return model.Page{}, err
+	}
+	if decisionIdx < 0 || decisionIdx >= len(usagePage.Decisions) {
+		return model.Page{}, model.NewDomainError("invalid_decision_index", model.ErrValidation, "decision index out of range")
+	}
+	today := s.now().Format("2006-01-02")
+	cleaned := normalizeCommits([]model.CommitRef{commit}, today)
+	if len(cleaned) == 0 {
+		return model.Page{}, model.NewDomainError("invalid_commit", model.ErrValidation, "commit sha and summary are required")
+	}
+
+	usagePage.Decisions[decisionIdx].Commits = mergeCommits(usagePage.Decisions[decisionIdx].Commits, cleaned)
+	usagePage.Updated = today
+	if err := s.garden.WritePage(usagePage); err != nil {
+		return model.Page{}, err
+	}
+	if err := s.index.UpsertPage(usagePage); err != nil {
+		return model.Page{}, err
+	}
+	s.emitEvent("decision_recorded", usagePage.Slug)
+	return usagePage, nil
+}
+
+func normalizeCommits(commits []model.CommitRef, defaultDate string) []model.CommitRef {
+	var out []model.CommitRef
+	seen := make(map[string]struct{}, len(commits))
+	for _, c := range commits {
+		sha := strings.TrimSpace(c.SHA)
+		summary := strings.TrimSpace(c.Summary)
+		if sha == "" || summary == "" {
+			continue
+		}
+		key := strings.ToLower(sha)
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		date := strings.TrimSpace(c.Date)
+		if date == "" {
+			date = defaultDate
+		}
+		out = append(out, model.CommitRef{
+			SHA:     sha,
+			Summary: summary,
+			Date:    date,
+		})
+	}
+	return out
+}
+
+func mergeCommits(existing, incoming []model.CommitRef) []model.CommitRef {
+	out := append([]model.CommitRef(nil), existing...)
+	seen := make(map[string]struct{}, len(existing))
+	for _, c := range existing {
+		seen[strings.ToLower(strings.TrimSpace(c.SHA))] = struct{}{}
+	}
+	for _, c := range incoming {
+		key := strings.ToLower(strings.TrimSpace(c.SHA))
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		out = append(out, c)
+	}
+	return out
 }
 
 // CreateRequestedNote creates a requested note page (optionally containing Mermaid or PlantUML blocks).

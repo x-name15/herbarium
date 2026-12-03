@@ -22,6 +22,7 @@ func NewHandler(svc *service.Service) http.Handler {
 	h := &handler{svc: svc}
 
 	mux.HandleFunc("GET /api/v1/health", h.health)
+	mux.HandleFunc("GET /api/v1/health/garden", h.gardenHealth)
 	mux.HandleFunc("GET /api/v1/events", h.streamEvents)
 	mux.HandleFunc("GET /api/v1/agents/instructions", h.agentInstructions)
 	mux.HandleFunc("PUT /api/v1/agents/instructions", h.saveAgentInstructions)
@@ -40,11 +41,13 @@ func NewHandler(svc *service.Service) http.Handler {
 	mux.HandleFunc("POST /api/v1/pages/{slug}/review", h.reviewPage)
 	mux.HandleFunc("POST /api/v1/relations", h.linkPages)
 	mux.HandleFunc("POST /api/v1/decisions", h.recordDecision)
+	mux.HandleFunc("POST /api/v1/usages/{slug}/decisions/{index}/commits", h.attachDecisionCommit)
 
 	mux.HandleFunc("GET /api/v1/projects", h.listProjects)
 	mux.HandleFunc("POST /api/v1/projects/register", h.registerProject)
 	mux.HandleFunc("GET /api/v1/projects/{slug}/context", h.getProjectContext)
 	mux.HandleFunc("GET /api/v1/projects/{slug}/dossier", h.exportProjectDossier)
+	mux.HandleFunc("GET /api/v1/projects/{slug}/ai-context", h.projectAIContext)
 
 	mux.HandleFunc("GET /api/v1/search", h.searchPages)
 	mux.HandleFunc("GET /api/v1/graph", h.getGraph)
@@ -513,6 +516,48 @@ func decodeJSON(r *http.Request, dst any) error {
 		return model.NewDomainError("invalid_json", model.ErrInvalidInput, "invalid JSON request body")
 	}
 	return nil
+}
+
+func (h *handler) gardenHealth(w http.ResponseWriter, _ *http.Request) {
+	report, err := h.svc.CheckGardenHealth()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, report)
+}
+
+func (h *handler) projectAIContext(w http.ResponseWriter, r *http.Request) {
+	slug := r.PathValue("slug")
+	content, err := h.svc.BuildProjectAIContext(slug)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{
+		"slug":    slug,
+		"context": content,
+	})
+}
+
+func (h *handler) attachDecisionCommit(w http.ResponseWriter, r *http.Request) {
+	slug := r.PathValue("slug")
+	idx, err := strconv.Atoi(r.PathValue("index"))
+	if err != nil {
+		writeError(w, model.NewDomainError("invalid_decision_index", model.ErrValidation, "decision index must be an integer"))
+		return
+	}
+	var commit model.CommitRef
+	if err := decodeJSON(r, &commit); err != nil {
+		writeError(w, err)
+		return
+	}
+	page, err := h.svc.AttachDecisionCommit(slug, idx, commit)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, page)
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {

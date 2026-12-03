@@ -102,11 +102,23 @@ func (s *Service) ExportProjectDossier(slug string) (string, string, error) {
 					if len(d.Alternatives) > 0 {
 						fmt.Fprintf(&b, "  - **Alternativas descartadas:** %s\n", strings.Join(d.Alternatives, ", "))
 					}
+					if len(d.Commits) > 0 {
+						b.WriteString("  - **Commits clave:**\n")
+						for _, c := range d.Commits {
+							fmt.Fprintf(&b, "    - `%s` — %s\n", c.SHA, c.Summary)
+						}
+					}
 				} else {
 					fmt.Fprintf(&b, "- **Chosen:** %s (%s)\n", d.Chosen, d.Date)
 					fmt.Fprintf(&b, "  - **Why:** %s\n", d.Why)
 					if len(d.Alternatives) > 0 {
 						fmt.Fprintf(&b, "  - **Alternatives:** %s\n", strings.Join(d.Alternatives, ", "))
+					}
+					if len(d.Commits) > 0 {
+						b.WriteString("  - **Key commits:**\n")
+						for _, c := range d.Commits {
+							fmt.Fprintf(&b, "    - `%s` — %s\n", c.SHA, c.Summary)
+						}
 					}
 				}
 			}

@@ -4,6 +4,38 @@ All notable changes to Herbarium are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.2] - 2026-12-03 — Nested Decision Commits, Project Mastery Bar, Manual Relations, AI Context, and Garden Health
+
+### Added
+- **Nested key commits under Decisions (`model.CommitRef`, MCP `record_decision`, `POST /api/v1/usages/{slug}/decisions/{index}/commits`):** Important Git commits (`sha`, `summary`, `date`) can be nested under architectural decisions via MCP or inline **`+ Commit`** in the UI, rendered as a clean sub-tree with clickable GitHub/GitLab/Bitbucket commit links (opened in the OS default browser) and included in exported Project Pliegos/Dossiers.
+- **Project Study Progress Bar (`PageDetailView.tsx`):** Displays live mastery progress (`understood` / `mastered` vs total used technologies & concepts) directly in Project headers.
+- **Manual Relation creation from UI (`+ Relation`):** Create directed relations directly on Technology and Concept pages using the garden's Approved Vocabulary (including custom approved types).
+- **Project Timeline quick filters:** Filter chronological decisions by technology and search text, ticket ID, or commit SHA.
+- **Copy AI Context (`GET /api/v1/projects/{slug}/ai-context`):** One-click token-efficient `<project_context>` XML/Markdown briefing on Project pages for pasting into external AI chats without MCP.
+- **Garden Health Diagnostics (`GET /api/v1/health/garden`, `SettingsView.tsx`):** One-click scan in *Settings -> 3. Garden & Data* surfacing clickable orphan technologies/concepts, broken note/relation links, and unsourced agent entries.
+- **Runbook / Commands note template (`NotesView.tsx`):** Added a third quick template for recurring project commands and troubleshooting steps.
+
+---
+
+## [0.4.1] - 2026-12-03 — Project-scoped Relationship Map polish, smart navigation, startup update check, and Pre-release confirmation
+
+### Added
+- **Silent startup update check (`services/updates.ts`, `App.tsx`, `Sidebar.tsx`):** On app launch, Herbarium quietly checks GitHub Releases against your configured update channel (`stable` or `prerelease`); if a newer build exists, a dismissible upgrade pill appears in the sidebar footer (and does nothing silently when offline).
+- **Smart back-navigation history (`App.tsx`, `PageDetailView.tsx`):** Pressing **Back**, `Esc`, or `Alt+←` now returns to the exact previous screen or specimen (Relationship Map, Review Queue, Search, parent Project, etc.) with a contextual label.
+- **Project-to-Map shortcut, SVG export, and Usage edge toggle:** Added a **Map** button in Project headers to jump straight to that project's graph, an **SVG** download button in the Relationship Map toolbar, and a **Usage** edge-layer toggle pill.
+
+### Changed
+- **Project-scoped Relationship Map (`RelationshipMapView.tsx`):** Removed the cluttered whole-garden graph option so the map always focuses cleanly on a selected project; added a subtle dot-grid canvas, styled toggle pills (`Needs study`, `Notes`), localized node/edge counters and human-readable relation labels, a `Re-layout` button, and a live Project Map Overview list in the right inspector when no node or edge is selected.
+- **Agent curation instructions (`AGENTS.md`, `SKILL.md`):** Documented explicit stack-agnostic architectural granularity rules forbidding transitive dependency-tree / lockfile dumps from any package manager and guiding first-level libraries/packages to `technology` (`category: library`/`tool`).
+
+### Fixed
+- **Bidirectional edge label overlap:** Fixed quadratic Bézier curve offset math in `RelationshipMapView.tsx` to use a canonical normal vector so opposite-direction edges between the same node pair always bend apart cleanly without colliding labels, and added smart auto-fit centering (up to 145% zoom) on load, Re-layout, and Fit.
+- **Pre-release channel safety (`SettingsView.tsx`):** Switching from **Stable** to **Pre-release** now requires an explicit confirmation step warning that pre-release builds may contain experimental changes or bugs.
+- **Long pre-release version overflow (`Sidebar.tsx`):** Compacted pre-release tags in the sidebar header (`vX.Y.Z-pre` with full version tooltip) and added `overflow-x-hidden` so long pre-release strings never trigger a horizontal scrollbar.
+- **External links in Desktop mode (`openExternalUrl`):** Community, repository, release, source, and Markdown links now open in the user's default OS browser via Wails `BrowserOpenURL` instead of spawning an embedded WebView2 child window.
+
+---
+
 ## [0.4.0] - 2026-12-02 — Interactive Relationship Map and Chronological Project Decision History
 
 ### Added

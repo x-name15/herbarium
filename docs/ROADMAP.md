@@ -7,7 +7,7 @@
 | `0.1.x` | Core garden, SQLite state + FTS5 index, unified rules, 10 MCP tools, HTTP API, Wails desktop app (Light/Dark + tray + NSIS installer) | Released |
 | `0.2.x` | Requested notes UI, offline Mermaid & local PlantUML viewers, agent skill installer, Review Queue, Community links, and outbound webhooks | Released |
 | `0.3.0` | Free-form user notes area (`notes/`), bidirectional Associated Notes, inline Markdown editor, and Project Pliego/Dossier export | Released |
-| `0.4.0` | Interactive navigable relationship map filterable by project and chronological Project Decision History timeline | Released |
+| `0.4.x` | Project-scoped interactive relationship map, chronological Project Decision History timeline, guarded Pre-release channel confirmation, and agent package-granularity rules | Released |
 | Later | Automated agent verification mode, optional project-level understanding setting, dedicated ticket entity if needed | Deferred |
 
 ---
@@ -53,12 +53,26 @@
 
 ---
 
-## 0.4.0 — Relationship map & Decision History timeline
+## 0.4.x — Project-scoped Relationship map & Decision History timeline
 
-**What gets built:**
-- Interactive mycelium relationship graph built from indexed directed relations and usage links.
-- Project filter and visual distinction for pages whose understanding level is not yet `understood` or `mastered`.
+**What was built:**
+- Project-scoped interactive mycelium relationship graph (`GET /api/v1/graph` + `RelationshipMapView.tsx`) built from indexed directed relations, project usage links, and optional note links, with canonical curved multi-edge separation, dot-grid canvas, localized relation labels, `Re-layout`, and a live Project Map Overview inspector.
+- Visual **Needs study** dashed halo for pages whose understanding level is not yet `understood` or `mastered`.
 - Chronological **Project Decision History** timeline aggregating `decisions[]` across a project's usage pages (date, ticket, chosen option, rationale, and rejected alternatives).
+- Explicit confirmation prompt before switching to the **Pre-release** update channel in Settings, and explicit anti-transitive-dependency rules in `AGENTS.md` / `SKILL.md`.
 
 **Done when:**
-- Users can filter the graph by project, inspect relation reasons on edges, navigate directly to any node page, and review a project's chronological architecture decision history.
+- Users can inspect each project's dependency and relation map without whole-garden clutter, read relation reasons on edges without label overlap, navigate directly to any node page, review a project's chronological architecture decision history with nested key commits, create manual relations from the UI, copy token-efficient AI project context, and run local Garden Health diagnostics.
+
+---
+
+## 0.5.0 — External Local Plugins, Active Review & Comparators
+
+**What gets built:**
+- **External Local Plugin System (Go core integration + Sidebar workspace):** Declarative plugin manifests under `.herbarium/plugins/<name>/plugin.yaml` executed on-demand via Go `exec.CommandContext` (zero embedded Node/Python runtime in Herbarium). Works seamlessly with any local CLI or npm/Python/Go/Rust package (e.g., `npx repomix` for XML repo compression, `npx @mrjacket/smile` for repo linting/audits, custom exporters, or source validators), routing output cleanly to `clipboard`, an in-app `markdown`/`text` result viewer, or saving directly as an associated `note` on the project. Includes a dedicated **Plugins** sidebar workspace listing each plugin in a quick-jump submenu (mirroring Settings), where selecting a plugin opens both a **live YAML hot-editor** (`plugin.yaml`) and an **enable/disable toggle**.
+- **2-Minute Active Review Mode (*Repaso de 2 min*):** Flashcard-style active recall session inside *Review Queue* surfacing 5 pending (`new`/`seen`) or stale (`>60d`) technologies/concepts with reveal-and-rate progression.
+- **Side-by-Side Alternatives Comparator (`alternative_to`):** Two-column visual comparison of technologies linked via `alternative_to`, highlighting real recorded project decisions where one was chosen over the other.
+- **One-Click Full Garden `.zip` Backup:** Export a complete portable `.zip` snapshot of the garden (Markdown files, vocabulary, and learning state) directly from Settings.
+
+**Done when:**
+- Developers can drop a local plugin manifest into `.herbarium/plugins/` and invoke it from Herbarium Desktop/CLI, run active recall reviews, compare alternative technologies side by side, and export full `.zip` garden backups offline.

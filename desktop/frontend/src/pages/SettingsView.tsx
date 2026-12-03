@@ -3,6 +3,7 @@ import {
   EUILanguage,
   EUITheme,
   EVerificationMode,
+  IGardenHealthReport,
   ISkillTarget,
   IUserSettings,
 } from "../models";
@@ -10,10 +11,12 @@ import { ITranslations } from "../i18n";
 import {
   fetchAgentInstructions,
   fetchAgentSkill,
+  fetchGardenHealth,
   getStateExportUrl,
   installAgentSkill,
   isWailsDesktop,
   openDesktopGarden,
+  openExternalUrl,
   openGardenInFileManager,
   rebuildIndex,
   resetAgentInstructions,
@@ -21,6 +24,7 @@ import {
   selectGardenDirectory,
   testWebhook,
 } from "../services/api";
+import { checkForUpdates, TUpdateCheckResult } from "../services/updates";
 
 type TSettingsViewProps = {
   t: ITranslations;
@@ -30,6 +34,7 @@ type TSettingsViewProps = {
   currentVersion: string;
   onSave: (next: IUserSettings) => Promise<void>;
   onGardenChanged?: () => Promise<void>;
+  onSelectSlug?: (slug: string) => void;
 };
 
 const WEBHOOK_EVENT_OPTIONS = [
@@ -55,14 +60,18 @@ export function SettingsView({
   currentVersion,
   onSave,
   onGardenChanged,
+  onSelectSlug,
 }: TSettingsViewProps) {
   const [draft, setDraft] = useState<IUserSettings>(settings);
   const [saving, setSaving] = useState(false);
   const [savedFlag, setSavedFlag] = useState(false);
   const [reindexMsg, setReindexMsg] = useState<string | null>(null);
+  const [healthReport, setHealthReport] = useState<IGardenHealthReport | null>(null);
+  const [scanningHealth, setScanningHealth] = useState(false);
   const [copiedMcp, setCopiedMcp] = useState(false);
   const [copiedConfig, setCopiedConfig] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const [confirmingPrerelease, setConfirmingPrerelease] = useState(false);
   const [showAgentEditor, setShowAgentEditor] = useState(false);
   const [agentPromptDraft, setAgentPromptDraft] = useState("");
   const [agentPromptCustomized, setAgentPromptCustomized] = useState(false);
@@ -75,11 +84,7 @@ export function SettingsView({
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [newWebhookUrl, setNewWebhookUrl] = useState("");
   const [webhookTestResults, setWebhookTestResults] = useState<Record<number, string>>({});
-  const [updateStatus, setUpdateStatus] = useState<{
-    kind: "up_to_date" | "available" | "offline";
-    latestTag?: string;
-    url?: string;
-  } | null>(null);
+  const [updateStatus, setUpdateStatus] = useState<TUpdateCheckResult | null>(null);
 
   useEffect(() => {
     setDraft(settings);
@@ -120,6 +125,16 @@ export function SettingsView({
     const count = await rebuildIndex();
     setReindexMsg(t.settingsIndexedPages(count));
     setTimeout(() => setReindexMsg(null), 3000);
+  }
+
+  async function handleScanHealth() {
+    setScanningHealth(true);
+    try {
+      const report = await fetchGardenHealth();
+      setHealthReport(report);
+    } finally {
+      setScanningHealth(false);
+    }
   }
 
   async function handleCopyMcp() {
@@ -208,38 +223,8 @@ export function SettingsView({
     setCheckingUpdate(true);
     setUpdateStatus(null);
     try {
-      const endpoint =
-        updateChannel === "prerelease"
-          ? "https://api.github.com/repos/x-name15/herbarium/releases?per_page=1"
-          : "https://api.github.com/repos/x-name15/herbarium/releases/latest";
-      const resp = await fetch(endpoint, {
-        headers: { Accept: "application/vnd.github+json" },
-      });
-      if (!resp.ok) {
-        throw new Error("github_error");
-      }
-      const raw = await resp.json();
-      const release = Array.isArray(raw)
-        ? ((raw[0] ?? {}) as { tag_name?: string; html_url?: string })
-        : (raw as { tag_name?: string; html_url?: string });
-      const latestTag = (release.tag_name ?? "").trim();
-      const latestClean = latestTag.replace(/^v/i, "");
-      const currentClean = currentVersion.replace(/^v/i, "");
-      const fallbackUrl =
-        updateChannel === "prerelease"
-          ? "https://github.com/x-name15/herbarium/releases"
-          : "https://github.com/x-name15/herbarium/releases/latest";
-      if (latestClean && latestClean !== currentClean && currentClean !== "dev") {
-        setUpdateStatus({
-          kind: "available",
-          latestTag,
-          url: release.html_url ?? fallbackUrl,
-        });
-      } else {
-        setUpdateStatus({ kind: "up_to_date", latestTag: latestTag || `v${currentClean}` });
-      }
-    } catch {
-      setUpdateStatus({ kind: "offline" });
+      const result = await checkForUpdates(currentVersion, updateChannel);
+      setUpdateStatus(result);
     } finally {
       setCheckingUpdate(false);
     }
@@ -477,8 +462,91 @@ export function SettingsView({
           >
             {t.exportJson}
           </a>
+          <button
+            type="button"
+            disabled={scanningHealth}
+            onClick={() => void handleScanHealth()}
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary-soft border border-primary/30 text-xs text-primary font-medium hover:opacity-90 disabled:opacity-50 cursor-pointer"
+          >
+            <span class="material-symbols-outlined text-[14px]">health_and_safety</span>
+            <span>{t.scanGardenHealthLabel}</span>
+          </button>
           {reindexMsg && <span class="font-mono text-xs text-primary">{reindexMsg}</span>}
         </div>
+
+        {healthReport && (
+          <div class="bg-surface-lowest border border-hairline rounded-lg p-3.5 flex flex-col gap-2.5 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium text-on-surface">{t.gardenHealthTitle}</span>
+              <span class="font-mono text-[11px] text-secondary">
+                {t.settingsIndexedPages(healthReport.total_pages)}
+              </span>
+            </div>
+            {healthReport.orphan_pages.length === 0 &&
+            healthReport.broken_links.length === 0 &&
+            healthReport.unsourced_pages.length === 0 ? (
+              <div class="text-primary font-mono text-[11px]">✓ {t.healthAllCleanLabel}</div>
+            ) : (
+              <div class="flex flex-col gap-2">
+                {healthReport.orphan_pages.length > 0 && (
+                  <div class="flex flex-col gap-1">
+                    <div class="font-mono text-[10px] uppercase text-tertiary">
+                      {t.healthOrphansLabel} ({healthReport.orphan_pages.length})
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                      {healthReport.orphan_pages.map((item) => (
+                        <button
+                          key={`orphan-${item.slug}`}
+                          type="button"
+                          onClick={() => onSelectSlug?.(item.slug)}
+                          class="px-2 py-0.5 rounded bg-surface-container border border-hairline hover:border-primary font-mono text-[11px] text-on-surface cursor-pointer"
+                        >
+                          {item.title}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {healthReport.broken_links.length > 0 && (
+                  <div class="flex flex-col gap-1">
+                    <div class="font-mono text-[10px] uppercase text-error">
+                      {t.healthBrokenLinksLabel} ({healthReport.broken_links.length})
+                    </div>
+                    {healthReport.broken_links.map((item, i) => (
+                      <button
+                        key={`broken-${item.slug}-${i}`}
+                        type="button"
+                        onClick={() => onSelectSlug?.(item.slug)}
+                        class="text-left px-2 py-1 rounded bg-surface-container border border-hairline hover:border-primary font-mono text-[11px] text-on-surface cursor-pointer"
+                      >
+                        {item.title} · <span class="text-secondary">{item.detail}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {healthReport.unsourced_pages.length > 0 && (
+                  <div class="flex flex-col gap-1">
+                    <div class="font-mono text-[10px] uppercase text-tertiary">
+                      {t.healthUnsourcedLabel} ({healthReport.unsourced_pages.length})
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                      {healthReport.unsourced_pages.map((item) => (
+                        <button
+                          key={`unsourced-${item.slug}`}
+                          type="button"
+                          onClick={() => onSelectSlug?.(item.slug)}
+                          class="px-2 py-0.5 rounded bg-surface-container border border-hairline hover:border-primary font-mono text-[11px] text-on-surface cursor-pointer"
+                        >
+                          {item.title}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {/* 4. Agents & Verification */}
@@ -679,9 +747,13 @@ export function SettingsView({
           <div class="pt-2 border-t border-hairline flex justify-end">
             <a
               href="https://github.com/x-name15/herbarium/issues/new?template=agent_support.md"
-              target="_blank"
-              rel="noreferrer"
-              class="inline-flex items-center gap-1.5 text-xs text-secondary hover:text-primary no-underline transition-colors"
+              onClick={(e) => {
+                e.preventDefault();
+                openExternalUrl(
+                  "https://github.com/x-name15/herbarium/issues/new?template=agent_support.md"
+                );
+              }}
+              class="inline-flex items-center gap-1.5 text-xs text-secondary hover:text-primary no-underline transition-colors cursor-pointer"
             >
               <span>{t.requestAgentSupportLabel}</span>
               <span class="material-symbols-outlined text-[14px]">open_in_new</span>
@@ -896,9 +968,13 @@ export function SettingsView({
             {updateStatus?.kind === "available" && (
               <a
                 href={updateStatus.url}
-                target="_blank"
-                rel="noreferrer"
-                class="text-tertiary underline inline-flex items-center gap-1"
+                onClick={(e) => {
+                  e.preventDefault();
+                  if (updateStatus.url) {
+                    openExternalUrl(updateStatus.url);
+                  }
+                }}
+                class="text-tertiary underline inline-flex items-center gap-1 cursor-pointer"
               >
                 <span>{t.updateAvailableLabel(updateStatus.latestTag ?? "")}</span>
                 <span class="material-symbols-outlined text-[13px]">open_in_new</span>
@@ -920,6 +996,11 @@ export function SettingsView({
                   key={ch.id}
                   type="button"
                   onClick={() => {
+                    if (ch.id === "prerelease" && updateChannel !== "prerelease") {
+                      setConfirmingPrerelease(true);
+                      return;
+                    }
+                    setConfirmingPrerelease(false);
                     setUpdateStatus(null);
                     setDraft({
                       ...draft,
@@ -946,6 +1027,45 @@ export function SettingsView({
             </button>
           </div>
         </div>
+
+        {confirmingPrerelease && (
+          <div class="bg-tertiary-soft border border-tertiary-border rounded-lg p-3.5 flex flex-col gap-2.5 text-xs">
+            <div class="flex items-start gap-2">
+              <span class="material-symbols-outlined text-tertiary text-[18px] shrink-0 mt-0.5">
+                warning
+              </span>
+              <div class="flex flex-col gap-1">
+                <div class="font-medium text-on-surface">{t.prereleaseConfirmTitle}</div>
+                <p class="text-on-surface-variant leading-relaxed m-0">
+                  {t.prereleaseConfirmBody}
+                </p>
+              </div>
+            </div>
+            <div class="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmingPrerelease(false)}
+                class="px-3 py-1 rounded-md bg-surface-container border border-hairline text-xs text-secondary hover:text-on-surface cursor-pointer"
+              >
+                {t.cancelLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmingPrerelease(false);
+                  setUpdateStatus(null);
+                  setDraft({
+                    ...draft,
+                    desktop: { ...draft.desktop, update_channel: "prerelease" },
+                  });
+                }}
+                class="px-3 py-1 rounded-md bg-tertiary text-white text-xs font-medium hover:opacity-90 cursor-pointer"
+              >
+                {t.prereleaseConfirmAction}
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       <div class="sticky bottom-4 bg-surface-low border border-hairline rounded-xl px-5 py-3 flex items-center justify-between shadow-lg">
