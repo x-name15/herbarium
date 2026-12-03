@@ -33,7 +33,24 @@ declare global {
         App?: IWailsAppBindings;
       };
     };
+    runtime?: {
+      BrowserOpenURL?: (url: string) => void;
+    };
   }
+}
+
+/**
+ * Opens an external HTTP(S) URL in the user's default OS browser when running inside Wails Desktop,
+ * preventing WebView2 from spawning an embedded child window. Falls back to `window.open` in browser mode.
+ *
+ * @param url - Destination HTTP(S) URL.
+ */
+export function openExternalUrl(url: string): void {
+  if (window.runtime?.BrowserOpenURL) {
+    window.runtime.BrowserOpenURL(url);
+    return;
+  }
+  window.open(url, "_blank", "noopener,noreferrer");
 }
 
 let apiBaseUrl = "";

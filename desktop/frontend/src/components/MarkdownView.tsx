@@ -1,5 +1,6 @@
 import { ComponentChildren } from "preact";
 import { DiagramBlock } from "./DiagramBlock";
+import { openExternalUrl } from "../services/api";
 
 type TMarkdownViewProps = {
   content: string;
@@ -54,13 +55,16 @@ export function renderInlineCode(text: string): ComponentChildren[] {
     } else if (token.startsWith("[")) {
       const linkMatch = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/.exec(token);
       if (linkMatch) {
+        const url = linkMatch[2];
         nodes.push(
           <a
             key={`a-${keyIdx}`}
-            href={linkMatch[2]}
-            target="_blank"
-            rel="noreferrer"
-            class="text-primary underline hover:opacity-80"
+            href={url}
+            onClick={(e) => {
+              e.preventDefault();
+              openExternalUrl(url);
+            }}
+            class="text-primary underline hover:opacity-80 cursor-pointer"
           >
             {linkMatch[1]}
           </a>

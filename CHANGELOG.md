@@ -11,8 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Agent curation instructions (`AGENTS.md`, `SKILL.md`):** Documented explicit stack-agnostic architectural granularity rules forbidding transitive dependency-tree / lockfile dumps from any package manager and guiding first-level libraries/packages to `technology` (`category: library`/`tool`).
 
 ### Fixed
-- **Bidirectional edge label overlap:** Fixed quadratic Bézier curve offset math in `RelationshipMapView.tsx` to use a canonical normal vector so opposite-direction edges between the same node pair always bend apart cleanly without colliding labels.
+- **Bidirectional edge label overlap:** Fixed quadratic Bézier curve offset math in `RelationshipMapView.tsx` to use a canonical normal vector so opposite-direction edges between the same node pair always bend apart cleanly without colliding labels, and added smart auto-fit centering (up to 145% zoom) on load, Re-layout, and Fit.
 - **Pre-release channel safety (`SettingsView.tsx`):** Switching from **Stable** to **Pre-release** now requires an explicit confirmation step warning that pre-release builds may contain experimental changes or bugs.
+- **Long pre-release version overflow (`Sidebar.tsx`):** Compacted pre-release tags in the sidebar header (`vX.Y.Z-pre` with full version tooltip) and added `overflow-x-hidden` so long pre-release strings never trigger a horizontal scrollbar.
+- **External links in Desktop mode (`openExternalUrl`):** Community, repository, release, source, and Markdown links now open in the user's default OS browser via Wails `BrowserOpenURL` instead of spawning an embedded WebView2 child window.
 
 ---
 

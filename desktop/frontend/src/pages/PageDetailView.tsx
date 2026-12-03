@@ -11,7 +11,7 @@ import {
 import { ITranslations } from "../i18n";
 import { TrustBadge } from "../components/Badges";
 import { MarkdownView, renderInlineCode } from "../components/MarkdownView";
-import { getProjectDossierUrl } from "../services/api";
+import { getProjectDossierUrl, openExternalUrl } from "../services/api";
 
 type TPageDetailViewProps = {
   t: ITranslations;
@@ -331,9 +331,11 @@ export function PageDetailView({
               {repoHref ? (
                 <a
                   href={repoHref}
-                  target="_blank"
-                  rel="noreferrer"
-                  class="text-on-surface hover:text-primary underline inline-flex items-center gap-1.5 truncate"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    openExternalUrl(repoHref);
+                  }}
+                  class="text-on-surface hover:text-primary underline inline-flex items-center gap-1.5 truncate cursor-pointer"
                 >
                   <span class="truncate">{page.repository.remote}</span>
                   <span class="material-symbols-outlined text-[14px] shrink-0">open_in_new</span>
@@ -350,9 +352,11 @@ export function PageDetailView({
             {repoHref && (
               <a
                 href={repoHref}
-                target="_blank"
-                rel="noreferrer"
-                class="text-[11px] text-primary hover:underline no-underline shrink-0"
+                onClick={(e) => {
+                  e.preventDefault();
+                  openExternalUrl(repoHref);
+                }}
+                class="text-[11px] text-primary hover:underline no-underline shrink-0 cursor-pointer"
               >
                 {t.openRepository}
               </a>
@@ -837,9 +841,11 @@ export function PageDetailView({
                       {href ? (
                         <a
                           href={href}
-                          target="_blank"
-                          rel="noreferrer"
-                          class="text-on-surface hover:text-primary underline"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            openExternalUrl(href);
+                          }}
+                          class="text-on-surface hover:text-primary underline cursor-pointer"
                         >
                           {src.ref}
                         </a>
@@ -852,9 +858,11 @@ export function PageDetailView({
                     {href ? (
                       <a
                         href={href}
-                        target="_blank"
-                        rel="noreferrer"
-                        class="text-secondary hover:text-primary shrink-0 mt-0.5"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          openExternalUrl(href);
+                        }}
+                        class="text-secondary hover:text-primary shrink-0 mt-0.5 cursor-pointer"
                         title={href}
                       >
                         <span class="material-symbols-outlined text-[14px]">open_in_new</span>

@@ -1,5 +1,14 @@
 import { EUITheme, TWorkspaceRoute } from "../models";
 import { ITranslations } from "../i18n";
+import { openExternalUrl } from "../services/api";
+
+function formatShortVersion(version: string): string {
+  const preIdx = version.indexOf("-pre.");
+  if (preIdx !== -1) {
+    return `${version.slice(0, preIdx)}-pre`;
+  }
+  return version;
+}
 
 type TSidebarProps = {
   t: ITranslations;
@@ -59,16 +68,21 @@ export function Sidebar({
     }`;
 
   return (
-    <aside class="w-64 shrink-0 h-screen sticky top-0 bg-surface-low border-r border-hairline flex flex-col justify-between select-none">
-      <div class="p-4 flex flex-col gap-3 overflow-y-auto">
-        <div class="flex items-baseline justify-between">
-          <div class="flex items-center gap-2">
+    <aside class="w-64 shrink-0 h-screen sticky top-0 bg-surface-low border-r border-hairline flex flex-col justify-between select-none overflow-x-hidden">
+      <div class="p-4 flex flex-col gap-3 overflow-y-auto overflow-x-hidden">
+        <div class="flex items-baseline justify-between gap-2 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
             <span class="material-symbols-outlined text-primary text-[20px]">eco</span>
             <span class="font-serif text-xl font-medium text-on-surface tracking-tight">
               Herbarium
             </span>
           </div>
-          <span class="font-mono text-[11px] text-secondary">v{version}</span>
+          <span
+            title={`v${version}`}
+            class="font-mono text-[11px] text-secondary truncate min-w-0"
+          >
+            v{formatShortVersion(version)}
+          </span>
         </div>
 
         <div class="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-md bg-surface-container border border-hairline text-xs font-mono text-on-surface-variant">
@@ -242,9 +256,11 @@ export function Sidebar({
           <nav class="flex flex-col gap-0.5">
             <a
               href="https://github.com/x-name15/herbarium/issues/new/choose"
-              target="_blank"
-              rel="noreferrer"
-              class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-[13px] text-on-surface-variant hover:bg-surface-high hover:text-on-surface transition-colors no-underline"
+              onClick={(e) => {
+                e.preventDefault();
+                openExternalUrl("https://github.com/x-name15/herbarium/issues/new/choose");
+              }}
+              class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-[13px] text-on-surface-variant hover:bg-surface-high hover:text-on-surface transition-colors no-underline cursor-pointer"
             >
               <span class="flex items-center gap-2">
                 <span class="material-symbols-outlined text-[16px]">forum</span>
@@ -255,9 +271,11 @@ export function Sidebar({
 
             <a
               href="https://github.com/x-name15/herbarium"
-              target="_blank"
-              rel="noreferrer"
-              class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-[13px] text-on-surface-variant hover:bg-surface-high hover:text-on-surface transition-colors no-underline"
+              onClick={(e) => {
+                e.preventDefault();
+                openExternalUrl("https://github.com/x-name15/herbarium");
+              }}
+              class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-[13px] text-on-surface-variant hover:bg-surface-high hover:text-on-surface transition-colors no-underline cursor-pointer"
             >
               <span class="flex items-center gap-2">
                 <span class="material-symbols-outlined text-[16px]">code</span>

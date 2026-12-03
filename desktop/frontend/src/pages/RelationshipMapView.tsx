@@ -128,6 +128,38 @@ function truncateLabel(text: string, max = 22): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
+function computeFitViewport(pos: Record<string, TPos>): { zoom: number; pan: TPos } {
+  const pts = Object.values(pos);
+  if (pts.length === 0) {
+    return { zoom: 1.35, pan: { x: 0, y: 0 } };
+  }
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const p of pts) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+  }
+  const padX = 110;
+  const padY = 90;
+  const spanX = Math.max(120, maxX - minX + padX * 2);
+  const spanY = Math.max(120, maxY - minY + padY * 2);
+  const fitZoom = Math.min(CANVAS_W / spanX, CANVAS_H / spanY);
+  const clampedZoom = Number(Math.max(0.8, Math.min(1.45, fitZoom)).toFixed(2));
+  const midX = (minX + maxX) / 2;
+  const midY = (minY + maxY) / 2;
+  return {
+    zoom: clampedZoom,
+    pan: {
+      x: CANVAS_W / 2 - midX * clampedZoom,
+      y: CANVAS_H / 2 - midY * clampedZoom,
+    },
+  };
+}
+
 /**
  * Project-scoped interactive SVG Relationship Map with canonical curved multi-edge separation,
  * study-status halo highlighting, node dragging, pan/zoom, and a live inspector panel.
@@ -154,7 +186,7 @@ export function RelationshipMapView({
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [hoveredNodeSlug, setHoveredNodeSlug] = useState<string | null>(null);
 
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState(1.35);
   const [pan, setPan] = useState<TPos>({ x: 0, y: 0 });
   const draggingNodeRef = useRef<string | null>(null);
   const panningRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(
@@ -190,7 +222,11 @@ export function RelationshipMapView({
           return;
         }
         setGraph(payload);
-        setPositions(computeLayout(payload.nodes, payload.edges, projectFilter));
+        const nextPositions = computeLayout(payload.nodes, payload.edges, projectFilter);
+        setPositions(nextPositions);
+        const fitted = computeFitViewport(nextPositions);
+        setZoom(fitted.zoom);
+        setPan(fitted.pan);
         setSelectedNodeSlug((prev) =>
           prev && payload.nodes.some((n) => n.slug === prev) ? prev : null
         );
@@ -479,9 +515,11 @@ export function RelationshipMapView({
               <button
                 type="button"
                 onClick={() => {
-                  setPositions(computeLayout(graph.nodes, graph.edges, projectFilter));
-                  setZoom(1);
-                  setPan({ x: 0, y: 0 });
+                  const nextPositions = computeLayout(graph.nodes, graph.edges, projectFilter);
+                  setPositions(nextPositions);
+                  const fitted = computeFitViewport(nextPositions);
+                  setZoom(fitted.zoom);
+                  setPan(fitted.pan);
                 }}
                 title={t.graphRelayoutLabel}
                 class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-hairline bg-surface-container text-[11px] font-mono text-secondary hover:text-primary cursor-pointer"
@@ -501,8 +539,9 @@ export function RelationshipMapView({
                 <button
                   type="button"
                   onClick={() => {
-                    setZoom(1);
-                    setPan({ x: 0, y: 0 });
+                    const fitted = computeFitViewport(positions);
+                    setZoom(fitted.zoom);
+                    setPan(fitted.pan);
                   }}
                   class="px-2.5 py-1.5 text-[11px] font-mono text-secondary hover:text-primary border-x border-hairline cursor-pointer"
                 >

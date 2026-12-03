@@ -14,6 +14,7 @@ import {
   installAgentSkill,
   isWailsDesktop,
   openDesktopGarden,
+  openExternalUrl,
   openGardenInFileManager,
   rebuildIndex,
   resetAgentInstructions,
@@ -680,9 +681,13 @@ export function SettingsView({
           <div class="pt-2 border-t border-hairline flex justify-end">
             <a
               href="https://github.com/x-name15/herbarium/issues/new?template=agent_support.md"
-              target="_blank"
-              rel="noreferrer"
-              class="inline-flex items-center gap-1.5 text-xs text-secondary hover:text-primary no-underline transition-colors"
+              onClick={(e) => {
+                e.preventDefault();
+                openExternalUrl(
+                  "https://github.com/x-name15/herbarium/issues/new?template=agent_support.md"
+                );
+              }}
+              class="inline-flex items-center gap-1.5 text-xs text-secondary hover:text-primary no-underline transition-colors cursor-pointer"
             >
               <span>{t.requestAgentSupportLabel}</span>
               <span class="material-symbols-outlined text-[14px]">open_in_new</span>
@@ -897,9 +902,13 @@ export function SettingsView({
             {updateStatus?.kind === "available" && (
               <a
                 href={updateStatus.url}
-                target="_blank"
-                rel="noreferrer"
-                class="text-tertiary underline inline-flex items-center gap-1"
+                onClick={(e) => {
+                  e.preventDefault();
+                  if (updateStatus.url) {
+                    openExternalUrl(updateStatus.url);
+                  }
+                }}
+                class="text-tertiary underline inline-flex items-center gap-1 cursor-pointer"
               >
                 <span>{t.updateAvailableLabel(updateStatus.latestTag ?? "")}</span>
                 <span class="material-symbols-outlined text-[13px]">open_in_new</span>
