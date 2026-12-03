@@ -142,15 +142,18 @@ herbarium/
     state/              SQLite understanding levels (state.db) + JSON export
     index/              Rebuildable SQLite + FTS5 search, tags/categories, and inverse relations
     config/             User settings, webhooks, update channels, and OS app.json launcher
-    service/            Unified business rules, SSE live events, webhooks, and Project Pliego export
+    plugins/            Declarative local CLI plugin engine (.herbarium/plugins/*/plugin.yaml)
+    service/            Unified business rules, SSE live events, webhooks, Pliego/AI Context, Health & .zip backup
     mcp/                MCP over HTTP server (official Go MCP SDK, 10 initial tools)
-    api/                HTTP JSON REST + SSE API (/api/v1/*)
+    api/                Hardened HTTP JSON REST + SSE API (/api/v1/*, Host/Origin + X-Herbarium-Token)
     server/             Single-process HTTP wiring and graceful shutdown
     version/            Build-time version metadata
-    tests/              Centralized Go unit and integration test suite
+    tests/              Centralized Go unit, security, plugin, and integration test suite
   docs/
+    GUIDE.md            User Guide / Mini-Wiki covering all v0.5.0 workspaces and shortcuts
+    PLUGINS.md          Local Plugins guide (schema, security model, and CLI recipes)
     DESIGN.md           Master conceptual design document
-    ARCHITECTURE.md     System architecture, data flow, and error hierarchy
+    ARCHITECTURE.md     System architecture, security model, data flow, and error hierarchy
     ROADMAP.md          Versioned milestones
     LOG.md              Engineering decision log
     spec/               Page format and MCP tool contracts
@@ -160,15 +163,17 @@ herbarium/
 
 ---
 
-## Documentation
+## Documentation & Mini-Wiki
 
+- **[User Guide / Mini-Wiki](docs/GUIDE.md)** — complete walkthrough of Projects, Nested Commits, Relationship Map, Comparator, Notes, Garden Health, Backups, and shortcuts
+- **[Local Plugins Guide](docs/PLUGINS.md)** — `.herbarium/plugins/*/plugin.yaml` schema, template variables, output modes, security model, and CLI recipes
+- [MCP Setup Guide](docs/agents/MCP-SETUP.md) — client configuration snippets (Antigravity, Cursor, Windsurf, VS Code, Claude Code)
+- [Architecture](docs/ARCHITECTURE.md) — packages, localhost security hardening, data flow, and anti-bloat rule
 - [Master Design Document](docs/DESIGN.md) — full origin, philosophy, and domain design
-- [Architecture](docs/ARCHITECTURE.md) — packages, invariants, data flow, and anti-bloat rule
-- [Roadmap](docs/ROADMAP.md) — `0.1.0` through `0.4.0` milestones
+- [Roadmap](docs/ROADMAP.md) — `0.1.0` through `0.5.0` milestones
 - [Engineering Log](docs/LOG.md) — key technical decisions and trade-offs
 - [Page Formats Specification](docs/spec/page-formats.md) — frontmatter schemas and trust labels
 - [MCP Tools Specification](docs/spec/mcp-tools.md) — all 10 initial MCP tools
-- [MCP Setup Guide](docs/agents/MCP-SETUP.md) — client configuration snippets (Antigravity, Cursor, Windsurf, VS Code, Claude Code)
 - [Agent Instructions](internal/agents/AGENTS.md) — embedded low-token 4-step agent protocol
 - [Changelog](CHANGELOG.md) — release history
 - [Contributing](.github/CONTRIBUTING.md)
