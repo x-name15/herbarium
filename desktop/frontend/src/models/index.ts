@@ -158,6 +158,15 @@ export interface IRepositoryRef {
 }
 
 /**
+ * Important Git commit reference nested under a technical decision.
+ */
+export interface ICommitRef {
+  sha: string;
+  summary: string;
+  date?: string;
+}
+
+/**
  * Technical decision stored on a project usage page.
  */
 export interface IDecision {
@@ -167,6 +176,27 @@ export interface IDecision {
   ticket?: string;
   date: string;
   sources: ISource[];
+  commits?: ICommitRef[];
+}
+
+/**
+ * Single diagnostic issue reported by Garden Health.
+ */
+export interface IGardenHealthIssue {
+  slug: string;
+  title: string;
+  type: EPageType;
+  detail?: string;
+}
+
+/**
+ * Summary report returned by GET /api/v1/health/garden.
+ */
+export interface IGardenHealthReport {
+  total_pages: number;
+  orphan_pages: IGardenHealthIssue[];
+  broken_links: IGardenHealthIssue[];
+  unsourced_pages: IGardenHealthIssue[];
 }
 
 /**

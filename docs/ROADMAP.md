@@ -62,4 +62,17 @@
 - Explicit confirmation prompt before switching to the **Pre-release** update channel in Settings, and explicit anti-transitive-dependency rules in `AGENTS.md` / `SKILL.md`.
 
 **Done when:**
-- Users can inspect each project's dependency and relation map without whole-garden clutter, read relation reasons on edges without label overlap, navigate directly to any node page, and review a project's chronological architecture decision history.
+- Users can inspect each project's dependency and relation map without whole-garden clutter, read relation reasons on edges without label overlap, navigate directly to any node page, review a project's chronological architecture decision history with nested key commits, create manual relations from the UI, copy token-efficient AI project context, and run local Garden Health diagnostics.
+
+---
+
+## 0.5.0 — External Local Plugins, Active Review & Comparators
+
+**What gets built:**
+- **External Local Plugin System (Go core integration):** Declarative plugin manifests under `.herbarium/plugins/<name>/plugin.yaml` executed on-demand via Go `exec.CommandContext` (zero embedded Node/Python runtime in Herbarium). Works seamlessly with any local CLI or npm/Python/Go/Rust package (e.g., `npx repomix` for XML repo compression, `npx @mrjacket/smile` for repo linting/audits, custom exporters, or source validators), routing output cleanly to `clipboard`, an in-app `markdown`/`text` result viewer, or saving directly as an associated `note` on the project.
+- **2-Minute Active Review Mode (*Repaso de 2 min*):** Flashcard-style active recall session inside *Review Queue* surfacing 5 pending (`new`/`seen`) or stale (`>60d`) technologies/concepts with reveal-and-rate progression.
+- **Side-by-Side Alternatives Comparator (`alternative_to`):** Two-column visual comparison of technologies linked via `alternative_to`, highlighting real recorded project decisions where one was chosen over the other.
+- **One-Click Full Garden `.zip` Backup:** Export a complete portable `.zip` snapshot of the garden (Markdown files, vocabulary, and learning state) directly from Settings.
+
+**Done when:**
+- Developers can drop a local plugin manifest into `.herbarium/plugins/` and invoke it from Herbarium Desktop/CLI, run active recall reviews, compare alternative technologies side by side, and export full `.zip` garden backups offline.

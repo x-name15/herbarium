@@ -3,6 +3,7 @@ import {
   EUILanguage,
   EUITheme,
   EVerificationMode,
+  IGardenHealthReport,
   ISkillTarget,
   IUserSettings,
 } from "../models";
@@ -10,6 +11,7 @@ import { ITranslations } from "../i18n";
 import {
   fetchAgentInstructions,
   fetchAgentSkill,
+  fetchGardenHealth,
   getStateExportUrl,
   installAgentSkill,
   isWailsDesktop,
@@ -32,6 +34,7 @@ type TSettingsViewProps = {
   currentVersion: string;
   onSave: (next: IUserSettings) => Promise<void>;
   onGardenChanged?: () => Promise<void>;
+  onSelectSlug?: (slug: string) => void;
 };
 
 const WEBHOOK_EVENT_OPTIONS = [
@@ -57,11 +60,14 @@ export function SettingsView({
   currentVersion,
   onSave,
   onGardenChanged,
+  onSelectSlug,
 }: TSettingsViewProps) {
   const [draft, setDraft] = useState<IUserSettings>(settings);
   const [saving, setSaving] = useState(false);
   const [savedFlag, setSavedFlag] = useState(false);
   const [reindexMsg, setReindexMsg] = useState<string | null>(null);
+  const [healthReport, setHealthReport] = useState<IGardenHealthReport | null>(null);
+  const [scanningHealth, setScanningHealth] = useState(false);
   const [copiedMcp, setCopiedMcp] = useState(false);
   const [copiedConfig, setCopiedConfig] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
@@ -119,6 +125,16 @@ export function SettingsView({
     const count = await rebuildIndex();
     setReindexMsg(t.settingsIndexedPages(count));
     setTimeout(() => setReindexMsg(null), 3000);
+  }
+
+  async function handleScanHealth() {
+    setScanningHealth(true);
+    try {
+      const report = await fetchGardenHealth();
+      setHealthReport(report);
+    } finally {
+      setScanningHealth(false);
+    }
   }
 
   async function handleCopyMcp() {
@@ -446,8 +462,91 @@ export function SettingsView({
           >
             {t.exportJson}
           </a>
+          <button
+            type="button"
+            disabled={scanningHealth}
+            onClick={() => void handleScanHealth()}
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary-soft border border-primary/30 text-xs text-primary font-medium hover:opacity-90 disabled:opacity-50 cursor-pointer"
+          >
+            <span class="material-symbols-outlined text-[14px]">health_and_safety</span>
+            <span>{t.scanGardenHealthLabel}</span>
+          </button>
           {reindexMsg && <span class="font-mono text-xs text-primary">{reindexMsg}</span>}
         </div>
+
+        {healthReport && (
+          <div class="bg-surface-lowest border border-hairline rounded-lg p-3.5 flex flex-col gap-2.5 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium text-on-surface">{t.gardenHealthTitle}</span>
+              <span class="font-mono text-[11px] text-secondary">
+                {t.settingsIndexedPages(healthReport.total_pages)}
+              </span>
+            </div>
+            {healthReport.orphan_pages.length === 0 &&
+            healthReport.broken_links.length === 0 &&
+            healthReport.unsourced_pages.length === 0 ? (
+              <div class="text-primary font-mono text-[11px]">✓ {t.healthAllCleanLabel}</div>
+            ) : (
+              <div class="flex flex-col gap-2">
+                {healthReport.orphan_pages.length > 0 && (
+                  <div class="flex flex-col gap-1">
+                    <div class="font-mono text-[10px] uppercase text-tertiary">
+                      {t.healthOrphansLabel} ({healthReport.orphan_pages.length})
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                      {healthReport.orphan_pages.map((item) => (
+                        <button
+                          key={`orphan-${item.slug}`}
+                          type="button"
+                          onClick={() => onSelectSlug?.(item.slug)}
+                          class="px-2 py-0.5 rounded bg-surface-container border border-hairline hover:border-primary font-mono text-[11px] text-on-surface cursor-pointer"
+                        >
+                          {item.title}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {healthReport.broken_links.length > 0 && (
+                  <div class="flex flex-col gap-1">
+                    <div class="font-mono text-[10px] uppercase text-error">
+                      {t.healthBrokenLinksLabel} ({healthReport.broken_links.length})
+                    </div>
+                    {healthReport.broken_links.map((item, i) => (
+                      <button
+                        key={`broken-${item.slug}-${i}`}
+                        type="button"
+                        onClick={() => onSelectSlug?.(item.slug)}
+                        class="text-left px-2 py-1 rounded bg-surface-container border border-hairline hover:border-primary font-mono text-[11px] text-on-surface cursor-pointer"
+                      >
+                        {item.title} · <span class="text-secondary">{item.detail}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {healthReport.unsourced_pages.length > 0 && (
+                  <div class="flex flex-col gap-1">
+                    <div class="font-mono text-[10px] uppercase text-tertiary">
+                      {t.healthUnsourcedLabel} ({healthReport.unsourced_pages.length})
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                      {healthReport.unsourced_pages.map((item) => (
+                        <button
+                          key={`unsourced-${item.slug}`}
+                          type="button"
+                          onClick={() => onSelectSlug?.(item.slug)}
+                          class="px-2 py-0.5 rounded bg-surface-container border border-hairline hover:border-primary font-mono text-[11px] text-on-surface cursor-pointer"
+                        >
+                          {item.title}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {/* 4. Agents & Verification */}

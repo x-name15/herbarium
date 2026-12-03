@@ -473,8 +473,16 @@ export function App() {
             plantUmlUrl={settings?.diagrams.plantuml_renderer_url}
             resolvedTheme={resolvedTheme}
             backLabel={resolveBackLabel()}
+            vocabulary={vocabulary}
+            allSpecimens={[...projects, ...technologies, ...concepts]}
             onBack={handleSmartBack}
             onNavigateSlug={(slug) => void openPage(slug)}
+            onRefreshCurrent={async () => {
+              if (selectedSlugRef.current) {
+                await openPage(selectedSlugRef.current, false);
+              }
+              await refreshAll();
+            }}
             onOpenInGraph={(projectSlug) => {
               setGraphProjectSlug(projectSlug);
               setNavHistory((prev) => [
@@ -588,6 +596,7 @@ export function App() {
               currentVersion={health?.version ?? "0.2.2"}
               onSave={handleSaveSettings}
               onGardenChanged={refreshAll}
+              onSelectSlug={(slug) => void openPage(slug)}
             />
           ) : (
             <div class="max-w-xl mx-auto px-6 py-12 text-center flex flex-col items-center gap-3">

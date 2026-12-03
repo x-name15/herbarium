@@ -404,3 +404,84 @@ func TestUserNotesLinkedBidirectionallyInlineEditAndDossier(t *testing.T) {
 		t.Fatalf("unexpected project-filtered graph without notes: %+v err=%v", graphNoNotes, err)
 	}
 }
+
+func TestDecisionCommitsAIContextAndGardenHealth(t *testing.T) {
+	svc := openTestService(t)
+	defer func() { _ = svc.Close() }()
+
+	_, _, err := svc.RegisterProject(service.RegisterProjectInput{
+		Title:  "Herbarium",
+		Slug:   "herbarium",
+		Remote: "https://github.com/x-name15/herbarium.git",
+	})
+	if err != nil {
+		t.Fatalf("RegisterProject failed: %v", err)
+	}
+	_, err = svc.CreatePage(service.ActorAgent, service.CreatePageInput{
+		Type:     model.PageTypeTechnology,
+		Title:    "Wails v2",
+		Category: "framework",
+		Body:     "Desktop shell for Go.",
+		Sources:  []model.Source{{Kind: model.SourceRepo, Ref: "desktop/main.go"}},
+	})
+	if err != nil {
+		t.Fatalf("CreatePage(wails-v2) failed: %v", err)
+	}
+	// Orphan technology with agent_knowledge only (unsourced).
+	_, err = svc.CreatePage(service.ActorAgent, service.CreatePageInput{
+		Type:     model.PageTypeTechnology,
+		Title:    "Orphan Tech",
+		Category: "library",
+		Body:     "Not linked anywhere.",
+		Sources:  []model.Source{{Kind: model.SourceAgentKnowledge}},
+	})
+	if err != nil {
+		t.Fatalf("CreatePage(orphan-tech) failed: %v", err)
+	}
+
+	usage, err := svc.RecordDecision(service.ActorAgent, service.RecordDecisionInput{
+		Project: "herbarium",
+		Target:  "wails-v2",
+		Chosen:  "BrowserOpenURL for external links",
+		Why:     "Avoid WebView2 child windows.",
+		Sources: []model.Source{{Kind: model.SourceRepo, Ref: "desktop/frontend/src/services/api.ts"}},
+		Commits: []model.CommitRef{{SHA: "45783a1", Summary: "Use BrowserOpenURL helper"}},
+	})
+	if err != nil {
+		t.Fatalf("RecordDecision failed: %v", err)
+	}
+	if len(usage.Decisions) != 1 || len(usage.Decisions[0].Commits) != 1 {
+		t.Fatalf("expected 1 decision with 1 commit, got %+v", usage.Decisions)
+	}
+
+	// Attaching a second commit to decision 0 works and deduplicates.
+	usage, err = svc.AttachDecisionCommit(usage.Slug, 0, model.CommitRef{
+		SHA:     "99aa11b",
+		Summary: "Wire openExternalUrl in MarkdownView",
+	})
+	if err != nil {
+		t.Fatalf("AttachDecisionCommit failed: %v", err)
+	}
+	if len(usage.Decisions[0].Commits) != 2 {
+		t.Fatalf("expected 2 nested commits, got %+v", usage.Decisions[0].Commits)
+	}
+
+	aiCtx, err := svc.BuildProjectAIContext("herbarium")
+	if err != nil {
+		t.Fatalf("BuildProjectAIContext failed: %v", err)
+	}
+	if !strings.Contains(aiCtx, "<project_context") || !strings.Contains(aiCtx, "45783a1") || !strings.Contains(aiCtx, "99aa11b") {
+		t.Fatalf("unexpected AI context output: %s", aiCtx)
+	}
+
+	health, err := svc.CheckGardenHealth()
+	if err != nil {
+		t.Fatalf("CheckGardenHealth failed: %v", err)
+	}
+	if len(health.OrphanPages) != 1 || health.OrphanPages[0].Slug != "orphan-tech" {
+		t.Fatalf("expected orphan-tech in health report, got %+v", health.OrphanPages)
+	}
+	if len(health.UnsourcedPages) != 1 || health.UnsourcedPages[0].Slug != "orphan-tech" {
+		t.Fatalf("expected orphan-tech in unsourced report, got %+v", health.UnsourcedPages)
+	}
+}

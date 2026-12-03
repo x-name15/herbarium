@@ -4,6 +4,19 @@ All notable changes to Herbarium are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.2] - 2026-12-03 — Nested Decision Commits, Project Mastery Bar, Manual Relations, AI Context, and Garden Health
+
+### Added
+- **Nested key commits under Decisions (`model.CommitRef`, MCP `record_decision`, `POST /api/v1/usages/{slug}/decisions/{index}/commits`):** Important Git commits (`sha`, `summary`, `date`) can be nested under architectural decisions via MCP or inline **`+ Commit`** in the UI, rendered as a clean sub-tree with clickable GitHub/GitLab/Bitbucket commit links (opened in the OS default browser) and included in exported Project Pliegos/Dossiers.
+- **Project Study Progress Bar (`PageDetailView.tsx`):** Displays live mastery progress (`understood` / `mastered` vs total used technologies & concepts) directly in Project headers.
+- **Manual Relation creation from UI (`+ Relation`):** Create directed relations directly on Technology and Concept pages using the garden's Approved Vocabulary (including custom approved types).
+- **Project Timeline quick filters:** Filter chronological decisions by technology and search text, ticket ID, or commit SHA.
+- **Copy AI Context (`GET /api/v1/projects/{slug}/ai-context`):** One-click token-efficient `<project_context>` XML/Markdown briefing on Project pages for pasting into external AI chats without MCP.
+- **Garden Health Diagnostics (`GET /api/v1/health/garden`, `SettingsView.tsx`):** One-click scan in *Settings -> 3. Garden & Data* surfacing clickable orphan technologies/concepts, broken note/relation links, and unsourced agent entries.
+- **Runbook / Commands note template (`NotesView.tsx`):** Added a third quick template for recurring project commands and troubleshooting steps.
+
+---
+
 ## [0.4.1] - 2026-12-03 — Project-scoped Relationship Map polish, smart navigation, startup update check, and Pre-release confirmation
 
 ### Added

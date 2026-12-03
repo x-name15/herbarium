@@ -35,6 +35,13 @@ function getDebugTemplate(isSpanish: boolean): string {
   return `## Symptom\n- \n\n## Root Cause\n- \n\n## Fix Applied\n- \n`;
 }
 
+function getRunbookTemplate(isSpanish: boolean): string {
+  if (isSpanish) {
+    return `## Comandos frecuentes\n\`\`\`bash\n# Build / Tests locales\n\`\`\`\n\n## Variables y requisitos\n- \n\n## Diagnóstico rápido\n- \n`;
+  }
+  return `## Common Commands\n\`\`\`bash\n# Local build / tests\n\`\`\`\n\n## Environment & Requirements\n- \n\n## Quick Troubleshooting\n- \n`;
+}
+
 const MERMAID_SNIPPET = `\n\`\`\`mermaid\nflowchart LR\n  A[Source] --> B[Component]\n  B --> C[Result]\n\`\`\`\n`;
 
 const PLANTUML_SNIPPET = `\n\`\`\`plantuml\n@startuml\nUser -> System : Action\nSystem --> User : Response\n@enduml\n\`\`\`\n`;
@@ -294,6 +301,16 @@ export function NotesView({
                   class="px-2 py-1 rounded-md bg-surface-container border border-hairline text-[11px] font-mono text-on-surface-variant hover:border-primary cursor-pointer"
                 >
                   {t.templateDebugLabel}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const tpl = getRunbookTemplate(t.notes === "Notas");
+                    setBody((prev) => (prev ? `${prev}\n${tpl}` : tpl));
+                  }}
+                  class="px-2 py-1 rounded-md bg-surface-container border border-hairline text-[11px] font-mono text-on-surface-variant hover:border-primary cursor-pointer"
+                >
+                  {t.templateRunbookLabel}
                 </button>
                 <button
                   type="button"

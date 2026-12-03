@@ -54,6 +54,26 @@ export interface ITranslations {
   tagsFilterLabel: string;
   templateMeetingLabel: string;
   templateDebugLabel: string;
+  templateRunbookLabel: string;
+  copyAiContextLabel: string;
+  addCommitLabel: string;
+  commitShaPlaceholder: string;
+  commitSummaryPlaceholder: string;
+  keyCommitsLabel: string;
+  timelineFilterAllTech: string;
+  timelineSearchPlaceholder: string;
+  projectMasteryLabel: (understood: number, total: number) => string;
+  addRelationLabel: string;
+  relationTargetLabel: string;
+  relationTypeLabel: string;
+  relationReasonPlaceholder: string;
+  gardenHealthTitle: string;
+  gardenHealthDesc: string;
+  scanGardenHealthLabel: string;
+  healthAllCleanLabel: string;
+  healthOrphansLabel: string;
+  healthBrokenLinksLabel: string;
+  healthUnsourcedLabel: string;
   graphSubtitle: string;
   graphProjectSelectorLabel: string;
   graphNoProjects: string;
@@ -263,6 +283,26 @@ const EN: ITranslations = {
   tagsFilterLabel: "Tags",
   templateMeetingLabel: "Meeting / Context",
   templateDebugLabel: "Debug / Finding",
+  templateRunbookLabel: "Runbook / Commands",
+  copyAiContextLabel: "Copy AI Context",
+  addCommitLabel: "Commit",
+  commitShaPlaceholder: "Commit SHA (e.g. 45783a1)",
+  commitSummaryPlaceholder: "One-line summary of what changed",
+  keyCommitsLabel: "Key commits",
+  timelineFilterAllTech: "All technologies",
+  timelineSearchPlaceholder: "Filter by text, ticket, or SHA...",
+  projectMasteryLabel: (u, total) => `${u} / ${total} understood`,
+  addRelationLabel: "Relation",
+  relationTargetLabel: "Target page",
+  relationTypeLabel: "Relation type",
+  relationReasonPlaceholder: "Why are these two connected?",
+  gardenHealthTitle: "Garden Health Diagnostics",
+  gardenHealthDesc: "Scan for orphan technologies/concepts, broken note links, and unsourced agent entries.",
+  scanGardenHealthLabel: "Scan Garden",
+  healthAllCleanLabel: "Garden looks healthy — no orphans, broken links, or unsourced entries.",
+  healthOrphansLabel: "Orphan pages",
+  healthBrokenLinksLabel: "Broken links",
+  healthUnsourcedLabel: "Unsourced agent pages",
   graphSubtitle: "Inspect the technologies, concepts, and reasoned dependencies of a specific project.",
   graphProjectSelectorLabel: "Project",
   graphNoProjects: "Register a project first to explore its dependency and relationship map.",
@@ -509,6 +549,26 @@ const ES: ITranslations = {
   tagsFilterLabel: "Etiquetas",
   templateMeetingLabel: "Reunión / Contexto",
   templateDebugLabel: "Hallazgo / Debug",
+  templateRunbookLabel: "Runbook / Comandos",
+  copyAiContextLabel: "Copiar contexto IA",
+  addCommitLabel: "Commit",
+  commitShaPlaceholder: "SHA del commit (ej. 45783a1)",
+  commitSummaryPlaceholder: "Resumen breve en 1 línea",
+  keyCommitsLabel: "Commits clave",
+  timelineFilterAllTech: "Todas las tecnologías",
+  timelineSearchPlaceholder: "Filtrar por texto, ticket o SHA...",
+  projectMasteryLabel: (u, total) => `${u} / ${total} entendidos`,
+  addRelationLabel: "Relación",
+  relationTargetLabel: "Página destino",
+  relationTypeLabel: "Tipo de relación",
+  relationReasonPlaceholder: "¿Por qué se conectan estas dos fichas?",
+  gardenHealthTitle: "Salud del Jardín",
+  gardenHealthDesc: "Detecta tecnologías/conceptos huérfanos, enlaces rotos en notas y entradas de agente sin fuentes.",
+  scanGardenHealthLabel: "Analizar jardín",
+  healthAllCleanLabel: "Jardín sano — sin huérfanos, enlaces rotos ni entradas sin fuentes.",
+  healthOrphansLabel: "Páginas huérfanas",
+  healthBrokenLinksLabel: "Enlaces rotos",
+  healthUnsourcedLabel: "Agente sin fuentes",
   graphSubtitle: "Explora las tecnologías, conceptos y dependencias razonadas de cada proyecto.",
   graphProjectSelectorLabel: "Proyecto",
   graphNoProjects: "Registra un proyecto primero para explorar su mapa de dependencias y relaciones.",

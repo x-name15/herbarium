@@ -1,14 +1,17 @@
 import {
   EPageType,
   EUnderstandingLevel,
+  ICommitRef,
   ICreateRequestedNoteInput,
   ICreateUserNoteInput,
   IDesktopStatus,
+  IGardenHealthReport,
   IGraphPayload,
   IHealthResponse,
   IPageDetail,
   IPageSummary,
   IRegisterProjectInput,
+  IRelation,
   IRelationProposal,
   IRelationTypeDef,
   ISearchResult,
@@ -544,4 +547,73 @@ export async function rebuildIndex(): Promise<number> {
  */
 export function getStateExportUrl(): string {
   return `${apiBaseUrl}/api/v1/state/export`;
+}
+
+/**
+ * Creates a directed typed relation between two pages using an approved vocabulary type.
+ *
+ * @param sourceSlug - Origin page slug.
+ * @param targetSlug - Destination page slug.
+ * @param type - Approved vocabulary relation type name.
+ * @param reason - Explicit explanation for the relation.
+ * @returns Created {@link IRelation}.
+ */
+export function createManualRelation(
+  sourceSlug: string,
+  targetSlug: string,
+  type: string,
+  reason: string
+): Promise<IRelation> {
+  return requestJson<IRelation>("/api/v1/relations", {
+    method: "POST",
+    body: JSON.stringify({
+      source_slug: sourceSlug,
+      target_slug: targetSlug,
+      type,
+      reason,
+    }),
+  });
+}
+
+/**
+ * Attaches an important Git commit reference under an existing decision on a usage page.
+ *
+ * @param usageSlug - Canonical usage page slug (`<project>--<target>`).
+ * @param decisionIndex - Zero-based index of the decision on that usage page.
+ * @param commit - {@link ICommitRef} containing SHA and one-line summary.
+ */
+export async function attachDecisionCommit(
+  usageSlug: string,
+  decisionIndex: number,
+  commit: ICommitRef
+): Promise<void> {
+  await requestJson(
+    `/api/v1/usages/${encodeURIComponent(usageSlug)}/decisions/${decisionIndex}/commits`,
+    {
+      method: "POST",
+      body: JSON.stringify(commit),
+    }
+  );
+}
+
+/**
+ * Fetches a token-efficient XML/Markdown AI briefing for a project ready to paste into external AI chats.
+ *
+ * @param slug - Project slug.
+ * @returns Compact project context string.
+ */
+export async function fetchProjectAIContext(slug: string): Promise<string> {
+  const data = await requestJson<{ slug: string; context: string }>(
+    `/api/v1/projects/${encodeURIComponent(slug)}/ai-context`
+  );
+  return data.context;
+}
+
+/**
+ * Runs a local garden health diagnostic scan for orphan pages, broken links, and unsourced entries.
+ *
+ * @returns {@link IGardenHealthReport}.
+ */
+export function fetchGardenHealth(): Promise<IGardenHealthReport> {
+  return requestJson<IGardenHealthReport>("/api/v1/health/garden");
 }

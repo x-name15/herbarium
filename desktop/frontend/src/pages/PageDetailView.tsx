@@ -4,14 +4,23 @@ import {
   EReviewStatus,
   ESourceKind,
   EUnderstandingLevel,
+  ICommitRef,
   IPageDetail,
+  IPageSummary,
+  IRelationTypeDef,
   ISource,
   IUpdatePageInput,
 } from "../models";
 import { ITranslations } from "../i18n";
 import { TrustBadge } from "../components/Badges";
 import { MarkdownView, renderInlineCode } from "../components/MarkdownView";
-import { getProjectDossierUrl, openExternalUrl } from "../services/api";
+import {
+  attachDecisionCommit,
+  createManualRelation,
+  fetchProjectAIContext,
+  getProjectDossierUrl,
+  openExternalUrl,
+} from "../services/api";
 
 type TPageDetailViewProps = {
   t: ITranslations;
@@ -21,9 +30,12 @@ type TPageDetailViewProps = {
   plantUmlUrl?: string;
   resolvedTheme: "light" | "dark";
   backLabel?: string;
+  vocabulary?: IRelationTypeDef[];
+  allSpecimens?: IPageSummary[];
   onBack: () => void;
   onNavigateSlug: (slug: string) => void;
   onOpenInGraph?: (projectSlug: string) => void;
+  onRefreshCurrent?: () => Promise<void>;
   onMarkReviewed: (slug: string) => Promise<void>;
   onChangeLevel: (slug: string, level: EUnderstandingLevel) => Promise<void>;
   onUpdatePage?: (slug: string, input: IUpdatePageInput) => Promise<void>;
@@ -83,6 +95,55 @@ function resolveRepoFileHref(ref?: string, repoRemote?: string): string | null {
   return `${cleanRemote}/blob/${branchOrCommit}/${cleanPath}`;
 }
 
+function resolveCommitHref(sha: string, repoRemote?: string): string | null {
+  const cleanRemote = toExternalHref(repoRemote)?.replace(/\.git$/i, "").replace(/\/$/, "");
+  const cleanSha = sha.trim();
+  if (!cleanRemote || !cleanSha) {
+    return null;
+  }
+  if (/gitlab\.com/i.test(cleanRemote)) {
+    return `${cleanRemote}/-/commit/${cleanSha}`;
+  }
+  if (/bitbucket\.org/i.test(cleanRemote)) {
+    return `${cleanRemote}/commits/${cleanSha}`;
+  }
+  return `${cleanRemote}/commit/${cleanSha}`;
+}
+
+function parseSemanticCommit(summary: string): {
+  kind: string | null;
+  breaking: boolean;
+  text: string;
+} {
+  const m = /^(feat|fix|refactor|perf|chore|docs|build|ci|test)(\([^)]+\))?(!)?:\s*(.+)$/i.exec(
+    summary.trim()
+  );
+  if (!m) {
+    return { kind: null, breaking: false, text: summary };
+  }
+  return {
+    kind: m[1].toLowerCase(),
+    breaking: Boolean(m[3]),
+    text: m[4].trim(),
+  };
+}
+
+function commitKindBadgeClass(kind: string, breaking: boolean): string {
+  if (breaking) {
+    return "bg-error-soft text-error border-error/40";
+  }
+  if (kind === "feat") {
+    return "bg-primary-soft text-primary border-primary/35";
+  }
+  if (kind === "fix") {
+    return "bg-tertiary-soft text-tertiary border-tertiary-border";
+  }
+  if (kind === "refactor" || kind === "perf") {
+    return "bg-surface-container text-primary border-primary/25";
+  }
+  return "bg-surface-container text-secondary border-hairline";
+}
+
 function resolveSourceHref(src: ISource, repoRemote?: string): string | null {
   if (src.kind === ESourceKind.Docs || src.kind === ESourceKind.Web) {
     return toExternalHref(src.ref);
@@ -108,9 +169,12 @@ export function PageDetailView({
   plantUmlUrl,
   resolvedTheme,
   backLabel,
+  vocabulary = [],
+  allSpecimens = [],
   onBack,
   onNavigateSlug,
   onOpenInGraph,
+  onRefreshCurrent,
   onMarkReviewed,
   onChangeLevel,
   onUpdatePage,
@@ -120,6 +184,7 @@ export function PageDetailView({
   const { page } = detail;
   const [copiedSourceIdx, setCopiedSourceIdx] = useState<number | null>(null);
   const [copiedMarkdown, setCopiedMarkdown] = useState(false);
+  const [copiedAiContext, setCopiedAiContext] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editTab, setEditTab] = useState<"write" | "preview">("write");
@@ -129,11 +194,206 @@ export function PageDetailView({
   const [editBody, setEditBody] = useState(page.body);
   const [savingEdit, setSavingEdit] = useState(false);
   const [usageViewMode, setUsageViewMode] = useState<"by_tech" | "timeline">("by_tech");
+  const [timelineTechFilter, setTimelineTechFilter] = useState<string>("all");
+  const [timelineQuery, setTimelineQuery] = useState("");
+  const [addingCommitKey, setAddingCommitKey] = useState<string | null>(null);
+  const [commitShaDraft, setCommitShaDraft] = useState("");
+  const [commitSummaryDraft, setCommitSummaryDraft] = useState("");
+  const [savingCommit, setSavingCommit] = useState(false);
+  const [showAddRelation, setShowAddRelation] = useState(false);
+  const [relTarget, setRelTarget] = useState("");
+  const [relType, setRelType] = useState("");
+  const [relReason, setRelReason] = useState("");
+  const [savingRelation, setSavingRelation] = useState(false);
 
   useEffect(() => {
     setEditing(false);
     setConfirmDelete(false);
+    setAddingCommitKey(null);
+    setShowAddRelation(false);
+    setTimelineTechFilter("all");
+    setTimelineQuery("");
   }, [page.slug]);
+
+  async function handleCopyAiContext() {
+    const text = await fetchProjectAIContext(page.slug);
+    await navigator.clipboard.writeText(text);
+    setCopiedAiContext(true);
+    setTimeout(() => setCopiedAiContext(false), 1800);
+  }
+
+  async function handleAttachCommit(usageSlug: string, decisionIdx: number, e: Event) {
+    e.preventDefault();
+    if (!commitShaDraft.trim() || !commitSummaryDraft.trim() || savingCommit) {
+      return;
+    }
+    setSavingCommit(true);
+    try {
+      await attachDecisionCommit(usageSlug, decisionIdx, {
+        sha: commitShaDraft.trim(),
+        summary: commitSummaryDraft.trim(),
+      });
+      setCommitShaDraft("");
+      setCommitSummaryDraft("");
+      setAddingCommitKey(null);
+      if (onRefreshCurrent) {
+        await onRefreshCurrent();
+      }
+    } finally {
+      setSavingCommit(false);
+    }
+  }
+
+  async function handleCreateManualRelation(e: Event) {
+    e.preventDefault();
+    if (!relTarget || !relType || !relReason.trim() || savingRelation) {
+      return;
+    }
+    setSavingRelation(true);
+    try {
+      await createManualRelation(page.slug, relTarget, relType, relReason.trim());
+      setRelTarget("");
+      setRelReason("");
+      setShowAddRelation(false);
+      if (onRefreshCurrent) {
+        await onRefreshCurrent();
+      }
+    } finally {
+      setSavingRelation(false);
+    }
+  }
+
+  function renderCommitsBlock(
+    usageSlug: string,
+    decisionIdx: number,
+    commits: ICommitRef[] | undefined,
+    formKey: string
+  ) {
+    const isAdding = addingCommitKey === formKey;
+    return (
+      <div class="flex flex-col gap-1.5 mt-1">
+        {commits && commits.length > 0 && (
+          <div class="flex flex-col gap-1 pl-2.5 border-l border-hairline">
+            <div class="font-mono text-[10px] uppercase tracking-wider text-secondary">
+              {t.keyCommitsLabel}
+            </div>
+            {commits.map((c, cIdx) => {
+              const href = resolveCommitHref(c.sha, page.repository?.remote);
+              const shortSha = c.sha.slice(0, 7);
+              const parsed = parseSemanticCommit(c.summary);
+              return (
+                <div
+                  key={`${c.sha}-${cIdx}`}
+                  class="flex items-start gap-2 text-[11px] leading-snug"
+                >
+                  {href ? (
+                    <a
+                      href={href}
+                      onClick={(ev) => {
+                        ev.preventDefault();
+                        openExternalUrl(href);
+                      }}
+                      class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface-container border border-hairline text-primary hover:border-primary no-underline shrink-0 cursor-pointer"
+                    >
+                      {shortSha}
+                    </a>
+                  ) : (
+                    <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface-container border border-hairline text-primary shrink-0">
+                      {shortSha}
+                    </span>
+                  )}
+                  {parsed.kind && (
+                    <span
+                      class={`font-mono text-[9px] uppercase px-1.5 py-0.5 rounded border shrink-0 ${commitKindBadgeClass(parsed.kind, parsed.breaking)}`}
+                    >
+                      {parsed.kind}
+                      {parsed.breaking ? "!" : ""}
+                    </span>
+                  )}
+                  <span class="text-on-surface-variant">{parsed.text}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {isAdding ? (
+          <form
+            onSubmit={(ev) => void handleAttachCommit(usageSlug, decisionIdx, ev)}
+            class="flex flex-wrap items-center gap-1.5 pt-1"
+          >
+            <input
+              required
+              value={commitShaDraft}
+              onInput={(ev) => setCommitShaDraft((ev.currentTarget as HTMLInputElement).value)}
+              placeholder={t.commitShaPlaceholder}
+              class="bg-surface border border-hairline rounded px-2 py-1 font-mono text-[11px] text-on-surface w-36"
+            />
+            <input
+              required
+              value={commitSummaryDraft}
+              onInput={(ev) => setCommitSummaryDraft((ev.currentTarget as HTMLInputElement).value)}
+              placeholder={t.commitSummaryPlaceholder}
+              class="bg-surface border border-hairline rounded px-2 py-1 text-[11px] text-on-surface flex-1 min-w-[160px]"
+            />
+            <button
+              type="submit"
+              disabled={savingCommit}
+              class="px-2 py-1 rounded bg-primary text-on-primary text-[11px] font-medium cursor-pointer"
+            >
+              +
+            </button>
+            <button
+              type="button"
+              onClick={() => setAddingCommitKey(null)}
+              class="px-2 py-1 rounded bg-surface-container border border-hairline text-[11px] text-secondary cursor-pointer"
+            >
+              ×
+            </button>
+          </form>
+        ) : (
+          <div>
+            <button
+              type="button"
+              onClick={() => {
+                setAddingCommitKey(formKey);
+                setCommitShaDraft("");
+                setCommitSummaryDraft("");
+              }}
+              class="inline-flex items-center gap-0.5 text-[10px] font-mono text-secondary hover:text-primary bg-transparent border-0 p-0 cursor-pointer"
+            >
+              <span class="material-symbols-outlined text-[12px]">commit</span>
+              <span>+ {t.addCommitLabel}</span>
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const projectMastery = (() => {
+    if (page.type !== EPageType.Project || !detail.usages || detail.usages.length === 0) {
+      return null;
+    }
+    const targetSlugs = Array.from(
+      new Set(detail.usages.map((u) => u.target).filter((s): s is string => Boolean(s)))
+    );
+    if (targetSlugs.length === 0) {
+      return null;
+    }
+    const specMap = new Map(allSpecimens.map((s) => [s.slug, s]));
+    let understood = 0;
+    for (const slug of targetSlugs) {
+      const lvl = specMap.get(slug)?.understanding_level;
+      if (lvl === EUnderstandingLevel.Understood || lvl === EUnderstandingLevel.Mastered) {
+        understood++;
+      }
+    }
+    return {
+      understood,
+      total: targetSlugs.length,
+      pct: Math.round((understood / targetSlugs.length) * 100),
+    };
+  })();
 
   useEffect(() => {
     if (!editing) {
@@ -252,6 +512,18 @@ export function PageDetailView({
               >
                 <span class="material-symbols-outlined text-[13px] text-primary">account_tree</span>
                 <span>{t.viewInMapLabel}</span>
+              </button>
+            )}
+            {page.type === EPageType.Project && (
+              <button
+                type="button"
+                onClick={() => void handleCopyAiContext()}
+                class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-surface-container border border-hairline text-[11px] text-on-surface hover:border-primary cursor-pointer"
+              >
+                <span class="material-symbols-outlined text-[13px] text-primary">
+                  {copiedAiContext ? "check" : "smart_toy"}
+                </span>
+                <span>{copiedAiContext ? t.copied : t.copyAiContextLabel}</span>
               </button>
             )}
             {page.type === EPageType.Project && (
@@ -375,6 +647,23 @@ export function PageDetailView({
                 {t.openRepository}
               </a>
             )}
+          </div>
+        )}
+
+        {projectMastery && (
+          <div class="mt-1 flex items-center gap-3 text-xs">
+            <span class="font-mono text-[11px] text-secondary shrink-0">
+              {t.projectMasteryLabel(projectMastery.understood, projectMastery.total)}
+            </span>
+            <div class="flex-1 h-2 rounded-full bg-surface-container overflow-hidden border border-hairline/60">
+              <div
+                class="h-full bg-primary transition-all duration-300"
+                style={{ width: `${projectMastery.pct}%` }}
+              />
+            </div>
+            <span class="font-mono text-[11px] text-primary font-medium shrink-0">
+              {projectMastery.pct}%
+            </span>
           </div>
         )}
       </header>
@@ -597,65 +886,125 @@ export function PageDetailView({
               </div>
 
               {page.type === EPageType.Project && usageViewMode === "timeline" ? (
-                <div class="relative border-l-2 border-primary/35 ml-2.5 pl-6 py-1 flex flex-col gap-4">
-                  {detail.usages
-                    .flatMap((u) =>
-                      (u.decisions ?? []).map((dec, idx) => ({
-                        key: `${u.slug}-${idx}`,
-                        targetSlug: u.target ?? u.slug,
-                        usageTitle: u.title,
-                        dec,
-                      }))
-                    )
-                    .sort((a, b) => (b.dec.date || "").localeCompare(a.dec.date || ""))
-                    .map((entry, idx) => (
-                      <div
-                        key={entry.key}
-                        class="bg-surface-lowest border border-hairline rounded-lg p-4 flex flex-col gap-2 relative"
-                      >
-                        <span
-                          aria-hidden="true"
-                          class={`absolute -left-[31px] top-5 w-3 h-3 rounded-full ${
-                            idx === 0
-                              ? "bg-primary ring-4 ring-primary/20"
-                              : "bg-surface-low border-2 border-primary"
-                          }`}
-                        />
-                        <span
-                          aria-hidden="true"
-                          class="absolute -left-[19px] top-[25px] w-[19px] h-px bg-primary/35"
-                        />
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                          <div class="flex flex-wrap items-center gap-2">
-                            <span class="font-mono text-[11px] text-tertiary font-medium">
-                              {entry.dec.date}
-                            </span>
-                            {entry.dec.ticket && (
-                              <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface-container border border-hairline text-secondary">
-                                {entry.dec.ticket}
+                <div class="flex flex-col gap-3">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <select
+                      value={timelineTechFilter}
+                      onChange={(ev) =>
+                        setTimelineTechFilter((ev.currentTarget as HTMLSelectElement).value)
+                      }
+                      class="bg-surface-lowest border border-hairline rounded-md px-2.5 py-1 font-mono text-[11px] text-on-surface"
+                    >
+                      <option value="all">{t.timelineFilterAllTech}</option>
+                      {Array.from(
+                        new Set(
+                          detail.usages
+                            .map((u) => u.target)
+                            .filter((s): s is string => Boolean(s))
+                        )
+                      ).map((slug) => (
+                        <option key={slug} value={slug}>
+                          {slug}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="search"
+                      value={timelineQuery}
+                      onInput={(ev) =>
+                        setTimelineQuery((ev.currentTarget as HTMLInputElement).value)
+                      }
+                      placeholder={t.timelineSearchPlaceholder}
+                      class="bg-surface-lowest border border-hairline rounded-md px-2.5 py-1 text-xs text-on-surface flex-1 min-w-[180px]"
+                    />
+                  </div>
+                  <div class="relative border-l-2 border-primary/35 ml-2.5 pl-6 py-1 flex flex-col gap-4">
+                    {detail.usages
+                      .flatMap((u) =>
+                        (u.decisions ?? []).map((dec, decIdx) => ({
+                          key: `${u.slug}-${decIdx}`,
+                          usageSlug: u.slug,
+                          decisionIdx: decIdx,
+                          targetSlug: u.target ?? u.slug,
+                          usageTitle: u.title,
+                          dec,
+                        }))
+                      )
+                      .filter((entry) => {
+                        if (timelineTechFilter !== "all" && entry.targetSlug !== timelineTechFilter) {
+                          return false;
+                        }
+                        const q = timelineQuery.trim().toLowerCase();
+                        if (!q) {
+                          return true;
+                        }
+                        const hay = [
+                          entry.targetSlug,
+                          entry.dec.chosen,
+                          entry.dec.why,
+                          entry.dec.ticket ?? "",
+                          ...(entry.dec.commits ?? []).map((c) => `${c.sha} ${c.summary}`),
+                        ]
+                          .join(" ")
+                          .toLowerCase();
+                        return hay.includes(q);
+                      })
+                      .sort((a, b) => (b.dec.date || "").localeCompare(a.dec.date || ""))
+                      .map((entry, idx) => (
+                        <div
+                          key={entry.key}
+                          class="bg-surface-lowest border border-hairline rounded-lg p-4 flex flex-col gap-2 relative"
+                        >
+                          <span
+                            aria-hidden="true"
+                            class={`absolute -left-[31px] top-5 w-3 h-3 rounded-full ${
+                              idx === 0
+                                ? "bg-primary ring-4 ring-primary/20"
+                                : "bg-surface-low border-2 border-primary"
+                            }`}
+                          />
+                          <span
+                            aria-hidden="true"
+                            class="absolute -left-[19px] top-[25px] w-[19px] h-px bg-primary/35"
+                          />
+                          <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                              <span class="font-mono text-[11px] text-tertiary font-medium">
+                                {entry.dec.date}
                               </span>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => onNavigateSlug(entry.targetSlug)}
-                              class="font-mono text-[11px] px-2 py-0.5 rounded bg-primary-soft text-primary hover:underline cursor-pointer border-0"
-                            >
-                              {entry.targetSlug}
-                            </button>
+                              {entry.dec.ticket && (
+                                <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface-container border border-hairline text-secondary">
+                                  {entry.dec.ticket}
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => onNavigateSlug(entry.targetSlug)}
+                                class="font-mono text-[11px] px-2 py-0.5 rounded bg-primary-soft text-primary hover:underline cursor-pointer border-0"
+                              >
+                                {entry.targetSlug}
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                        <div class="text-sm font-medium text-on-surface">{entry.dec.chosen}</div>
-                        <p class="text-xs text-on-surface-variant m-0 leading-relaxed">
-                          <strong>{t.whyLabel}:</strong> {entry.dec.why}
-                        </p>
-                        {entry.dec.alternatives && entry.dec.alternatives.length > 0 && (
-                          <p class="text-xs text-secondary m-0">
-                            <strong>{t.alternativesLabel}:</strong>{" "}
-                            {entry.dec.alternatives.join(" · ")}
+                          <div class="text-sm font-medium text-on-surface">{entry.dec.chosen}</div>
+                          <p class="text-xs text-on-surface-variant m-0 leading-relaxed">
+                            <strong>{t.whyLabel}:</strong> {entry.dec.why}
                           </p>
-                        )}
-                      </div>
-                    ))}
+                          {entry.dec.alternatives && entry.dec.alternatives.length > 0 && (
+                            <p class="text-xs text-secondary m-0">
+                              <strong>{t.alternativesLabel}:</strong>{" "}
+                              {entry.dec.alternatives.join(" · ")}
+                            </p>
+                          )}
+                          {renderCommitsBlock(
+                            entry.usageSlug,
+                            entry.decisionIdx,
+                            entry.dec.commits,
+                            `tl-${entry.key}`
+                          )}
+                        </div>
+                      ))}
+                  </div>
                 </div>
               ) : (
                 detail.usages.map((usage) => (
@@ -709,6 +1058,7 @@ export function PageDetailView({
                                 {dec.alternatives.join(" · ")}
                               </p>
                             )}
+                            {renderCommitsBlock(usage.slug, idx, dec.commits, `grp-${usage.slug}-${idx}`)}
                           </div>
                         ))}
                       </div>
@@ -787,12 +1137,89 @@ export function PageDetailView({
             </section>
           )}
 
-          {/* Relations Card: always shown for Technologies, or on Projects/Concepts when populated */}
+          {/* Relations Card: shown on Technologies/Concepts (supports manual + Relation), or on Projects when populated */}
           {(page.type === EPageType.Technology ||
+            page.type === EPageType.Concept ||
             (page.relations && page.relations.length > 0) ||
             (detail.inverse_relations && detail.inverse_relations.length > 0)) && (
-            <section class="bg-surface-low border border-hairline rounded-xl p-5">
-              <h3 class="font-serif text-lg text-on-surface mt-0 mb-3">{t.relationsTitle}</h3>
+            <section class="bg-surface-low border border-hairline rounded-xl p-5 flex flex-col gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-serif text-lg text-on-surface m-0">{t.relationsTitle}</h3>
+                {(page.type === EPageType.Technology || page.type === EPageType.Concept) &&
+                  vocabulary.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAddRelation((v) => !v);
+                        if (!relType && vocabulary.length > 0) {
+                          setRelType(vocabulary[0].name);
+                        }
+                      }}
+                      class="inline-flex items-center gap-1 px-2 py-1 rounded bg-primary-soft border border-primary/30 text-[11px] font-mono text-primary hover:opacity-90 cursor-pointer"
+                    >
+                      <span class="material-symbols-outlined text-[13px]">add</span>
+                      <span>{t.addRelationLabel}</span>
+                    </button>
+                  )}
+              </div>
+
+              {showAddRelation && (
+                <form
+                  onSubmit={(ev) => void handleCreateManualRelation(ev)}
+                  class="bg-surface-lowest border border-primary/40 rounded-lg p-3 flex flex-col gap-2 text-xs"
+                >
+                  <select
+                    required
+                    value={relType}
+                    onChange={(ev) => setRelType((ev.currentTarget as HTMLSelectElement).value)}
+                    class="bg-surface border border-hairline rounded px-2 py-1.5 font-mono text-[11px] text-on-surface"
+                  >
+                    {vocabulary.map((v) => (
+                      <option key={v.name} value={v.name}>
+                        {v.name} ({t.graphRelationLabel(v.name)})
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    required
+                    value={relTarget}
+                    onChange={(ev) => setRelTarget((ev.currentTarget as HTMLSelectElement).value)}
+                    class="bg-surface border border-hairline rounded px-2 py-1.5 font-mono text-[11px] text-on-surface"
+                  >
+                    <option value="">{t.relationTargetLabel}...</option>
+                    {allSpecimens
+                      .filter((s) => s.slug !== page.slug)
+                      .map((s) => (
+                        <option key={s.slug} value={s.slug}>
+                          {s.title} ({s.slug})
+                        </option>
+                      ))}
+                  </select>
+                  <input
+                    required
+                    value={relReason}
+                    onInput={(ev) => setRelReason((ev.currentTarget as HTMLInputElement).value)}
+                    placeholder={t.relationReasonPlaceholder}
+                    class="bg-surface border border-hairline rounded px-2 py-1.5 text-xs text-on-surface"
+                  />
+                  <div class="flex justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowAddRelation(false)}
+                      class="px-2.5 py-1 rounded bg-surface-container border border-hairline text-[11px] text-secondary cursor-pointer"
+                    >
+                      {t.cancelLabel}
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingRelation}
+                      class="px-2.5 py-1 rounded bg-primary text-on-primary text-[11px] font-medium cursor-pointer"
+                    >
+                      {t.saveChanges}
+                    </button>
+                  </div>
+                </form>
+              )}
               {(!page.relations || page.relations.length === 0) &&
               (!detail.inverse_relations || detail.inverse_relations.length === 0) ? (
                 <p class="text-xs text-secondary m-0">{t.noRelations}</p>
