@@ -2,9 +2,11 @@
 package api
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -16,8 +18,14 @@ import (
 	"github.com/x-name15/herbarium/internal/version"
 )
 
-// NewHandler constructs an http.Handler serving /api/v1/* endpoints backed by svc.
+// NewHandler constructs an http.Handler serving /api/v1/* endpoints backed by svc without a session token.
 func NewHandler(svc *service.Service) http.Handler {
+	return NewHandlerWithToken(svc, "")
+}
+
+// NewHandlerWithToken constructs an http.Handler serving /api/v1/* endpoints protected by
+// local Host/Origin validation and an optional ephemeral X-Herbarium-Token for Desktop mode.
+func NewHandlerWithToken(svc *service.Service, apiToken string) http.Handler {
 	mux := http.NewServeMux()
 	h := &handler{svc: svc}
 
@@ -48,6 +56,15 @@ func NewHandler(svc *service.Service) http.Handler {
 	mux.HandleFunc("GET /api/v1/projects/{slug}/context", h.getProjectContext)
 	mux.HandleFunc("GET /api/v1/projects/{slug}/dossier", h.exportProjectDossier)
 	mux.HandleFunc("GET /api/v1/projects/{slug}/ai-context", h.projectAIContext)
+	mux.HandleFunc("PATCH /api/v1/projects/{slug}/local-path", h.setProjectLocalPath)
+
+	mux.HandleFunc("GET /api/v1/garden/backup", h.exportGardenBackup)
+
+	mux.HandleFunc("GET /api/v1/plugins", h.listPlugins)
+	mux.HandleFunc("PUT /api/v1/plugins/{id}", h.savePluginYAML)
+	mux.HandleFunc("PATCH /api/v1/plugins/{id}/enabled", h.setPluginEnabled)
+	mux.HandleFunc("DELETE /api/v1/plugins/{id}", h.deletePlugin)
+	mux.HandleFunc("POST /api/v1/plugins/{id}/run", h.runPlugin)
 
 	mux.HandleFunc("GET /api/v1/search", h.searchPages)
 	mux.HandleFunc("GET /api/v1/graph", h.getGraph)
@@ -62,7 +79,7 @@ func NewHandler(svc *service.Service) http.Handler {
 
 	mux.HandleFunc("POST /api/v1/index/rebuild", h.rebuildIndex)
 
-	return withLocalCORS(mux)
+	return withLocalSecurity(mux, apiToken)
 }
 
 type handler struct {
@@ -560,6 +577,102 @@ func (h *handler) attachDecisionCommit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, page)
 }
 
+func (h *handler) setProjectLocalPath(w http.ResponseWriter, r *http.Request) {
+	slug := r.PathValue("slug")
+	var req struct {
+		LocalPath string `json:"local_path"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	page, err := h.svc.SetProjectLocalPath(slug, req.LocalPath)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, page)
+}
+
+func (h *handler) exportGardenBackup(w http.ResponseWriter, _ *http.Request) {
+	filename := fmt.Sprintf("herbarium-backup-%s.zip", h.svc.NowDate())
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
+	if err := h.svc.ExportGardenZip(w); err != nil {
+		writeError(w, err)
+	}
+}
+
+func (h *handler) listPlugins(w http.ResponseWriter, _ *http.Request) {
+	items, err := h.svc.ListPlugins()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"plugins": items})
+}
+
+func (h *handler) savePluginYAML(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	var req struct {
+		RawYAML string `json:"raw_yaml"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	rec, err := h.svc.SavePluginYAML(id, req.RawYAML)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, rec)
+}
+
+func (h *handler) setPluginEnabled(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	var req struct {
+		Enabled bool `json:"enabled"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	rec, err := h.svc.SetPluginEnabled(id, req.Enabled)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, rec)
+}
+
+func (h *handler) deletePlugin(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if err := h.svc.DeletePlugin(id); err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"deleted": id})
+}
+
+func (h *handler) runPlugin(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	var req struct {
+		ConfirmedHash string `json:"confirmed_hash"`
+		ProjectSlug   string `json:"project_slug"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	res, err := h.svc.RunPlugin(r.Context(), id, req.ConfirmedHash, req.ProjectSlug)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
 func writeJSON(w http.ResponseWriter, status int, payload any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
@@ -598,6 +711,29 @@ func writeError(w http.ResponseWriter, err error) {
 	})
 }
 
+func isAllowedLocalHost(hostHeader string) bool {
+	if hostHeader == "" {
+		return true
+	}
+	host := hostHeader
+	if h, _, err := net.SplitHostPort(hostHeader); err == nil {
+		host = h
+	}
+	host = strings.ToLower(strings.Trim(host, "[]"))
+	return host == "127.0.0.1" || host == "localhost" || host == "::1" || host == "wails.localhost"
+}
+
+// WithLocalHostCheck rejects non-loopback Host headers to defend against DNS rebinding attacks.
+func WithLocalHostCheck(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !isAllowedLocalHost(r.Host) {
+			http.Error(w, "forbidden host", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func isAllowedLocalOrigin(origin string) bool {
 	if origin == "" {
 		return false
@@ -614,18 +750,62 @@ func isAllowedLocalOrigin(origin string) bool {
 		strings.HasPrefix(origin, "wails://wails.localhost:")
 }
 
-func withLocalCORS(next http.Handler) http.Handler {
+func isMutatingMethod(method string) bool {
+	switch method {
+	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+		return true
+	default:
+		return false
+	}
+}
+
+func withLocalSecurity(next http.Handler, apiToken string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		origin := r.Header.Get("Origin")
-		if isAllowedLocalOrigin(origin) {
-			w.Header().Set("Access-Control-Allow-Origin", origin)
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		if !isAllowedLocalHost(r.Host) {
+			http.Error(w, "forbidden host", http.StatusForbidden)
+			return
 		}
+
+		origin := r.Header.Get("Origin")
+		if origin != "" {
+			if !isAllowedLocalOrigin(origin) {
+				if isMutatingMethod(r.Method) || r.Method == http.MethodOptions || strings.HasPrefix(r.URL.Path, "/api/v1/plugins") {
+					http.Error(w, "forbidden origin", http.StatusForbidden)
+					return
+				}
+			} else {
+				w.Header().Set("Access-Control-Allow-Origin", origin)
+				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+				w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Herbarium-Token")
+			}
+		}
+
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
+
+		if apiToken != "" {
+			needsToken := isMutatingMethod(r.Method) ||
+				strings.HasPrefix(r.URL.Path, "/api/v1/plugins") ||
+				r.URL.Path == "/api/v1/garden/backup"
+			if needsToken {
+				provided := r.Header.Get("X-Herbarium-Token")
+				if provided == "" && r.Method == http.MethodGet {
+					provided = r.URL.Query().Get("token")
+				}
+				if subtle.ConstantTimeCompare([]byte(provided), []byte(apiToken)) != 1 {
+					writeJSON(w, http.StatusUnauthorized, map[string]any{
+						"error": map[string]string{
+							"code":    "unauthorized",
+							"message": "missing or invalid X-Herbarium-Token",
+						},
+					})
+					return
+				}
+			}
+		}
+
 		next.ServeHTTP(w, r)
 	})
 }

@@ -20,9 +20,14 @@ type Server struct {
 
 // New constructs a Server wired to svc and optional static web handler.
 func New(cfg config.Config, svc *service.Service, webHandler http.Handler) *Server {
+	return NewWithToken(cfg, svc, webHandler, "")
+}
+
+// NewWithToken constructs a Server protected by local Host/Origin checks and an optional desktop session token.
+func NewWithToken(cfg config.Config, svc *service.Service, webHandler http.Handler, apiToken string) *Server {
 	mux := http.NewServeMux()
-	apiHandler := api.NewHandler(svc)
-	mcpHandler := mcp.NewHTTPHandler(svc)
+	apiHandler := api.NewHandlerWithToken(svc, apiToken)
+	mcpHandler := api.WithLocalHostCheck(mcp.NewHTTPHandler(svc))
 
 	mux.Handle("/api/", apiHandler)
 	mux.Handle("/mcp", mcpHandler)

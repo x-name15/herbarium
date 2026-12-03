@@ -203,11 +203,12 @@ type InverseRelation struct {
 	Reason       string `json:"reason"`
 }
 
-// RepositoryRef identifies a project's Git repository and optional monorepo subpath.
+// RepositoryRef identifies a project's Git repository, optional monorepo subpath, and optional local checkout directory.
 type RepositoryRef struct {
-	Remote  string `yaml:"remote,omitempty" json:"remote,omitempty"`
-	Subpath string `yaml:"subpath,omitempty" json:"subpath,omitempty"`
-	LocalID string `yaml:"local_id,omitempty" json:"local_id,omitempty"`
+	Remote    string `yaml:"remote,omitempty" json:"remote,omitempty"`
+	Subpath   string `yaml:"subpath,omitempty" json:"subpath,omitempty"`
+	LocalID   string `yaml:"local_id,omitempty" json:"local_id,omitempty"`
+	LocalPath string `yaml:"local_path,omitempty" json:"local_path,omitempty"`
 }
 
 // CommitRef references an important Git commit that materialized or refined a decision.

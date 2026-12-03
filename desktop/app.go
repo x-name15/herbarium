@@ -4,6 +4,8 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net"
@@ -28,6 +30,7 @@ type DesktopStatus struct {
 	Ready          bool   `json:"ready"`
 	GardenDir      string `json:"garden_dir"`
 	APIBaseURL     string `json:"api_base_url"`
+	APIToken       string `json:"api_token,omitempty"`
 	MCPEndpoint    string `json:"mcp_endpoint"`
 	MinimizeToTray bool   `json:"minimize_to_tray"`
 	StartOnLogin   bool   `json:"start_on_login"`
@@ -38,6 +41,7 @@ type App struct {
 	mu         sync.Mutex
 	ctx        context.Context
 	appCfg     config.AppConfig
+	apiToken   string
 	svc        *service.Service
 	srv        *server.Server
 	quitting   bool
@@ -65,13 +69,18 @@ func (a *App) DomReady(_ context.Context) {
 	}
 }
 
-// NewApp loads the OS-level desktop launcher configuration.
+// NewApp loads the OS-level desktop launcher configuration and generates an ephemeral session token.
 func NewApp() *App {
 	appCfg, err := config.LoadAppConfig()
 	if err != nil {
 		appCfg = config.DefaultAppConfig()
 	}
-	return &App{appCfg: appCfg}
+	buf := make([]byte, 32)
+	_, _ = rand.Read(buf)
+	return &App{
+		appCfg:   appCfg,
+		apiToken: hex.EncodeToString(buf),
+	}
 }
 
 // ListenAddr returns the active localhost bind address.
@@ -194,6 +203,7 @@ func (a *App) GetStatus() DesktopStatus {
 		Ready:          a.svc != nil && a.srv != nil,
 		GardenDir:      a.appCfg.GardenDir,
 		APIBaseURL:     baseURL,
+		APIToken:       a.apiToken,
 		MCPEndpoint:    baseURL + "/mcp",
 		MinimizeToTray: a.appCfg.MinimizeToTray,
 		StartOnLogin:   a.appCfg.StartOnLogin,
@@ -250,7 +260,7 @@ func (a *App) OpenGarden(gardenDir string) error {
 		return fmt.Errorf("bind %s: %w", cfg.ListenAddr, err)
 	}
 
-	srv := server.New(cfg, svc, nil)
+	srv := server.NewWithToken(cfg, svc, nil, a.apiToken)
 	go func() {
 		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			fmt.Printf("herbarium server stopped: %v\n", err)

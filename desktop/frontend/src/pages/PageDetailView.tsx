@@ -7,6 +7,8 @@ import {
   ICommitRef,
   IPageDetail,
   IPageSummary,
+  IPluginRecord,
+  IPluginRunResult,
   IRelationTypeDef,
   ISource,
   IUpdatePageInput,
@@ -14,12 +16,18 @@ import {
 import { ITranslations } from "../i18n";
 import { TrustBadge } from "../components/Badges";
 import { MarkdownView, renderInlineCode } from "../components/MarkdownView";
+import { ComparatorModal } from "../components/ComparatorModal";
 import {
   attachDecisionCommit,
   createManualRelation,
+  createUserNote,
   fetchProjectAIContext,
   getProjectDossierUrl,
+  isWailsDesktop,
   openExternalUrl,
+  runPlugin,
+  selectGardenDirectory,
+  setProjectLocalPath,
 } from "../services/api";
 
 type TPageDetailViewProps = {
@@ -32,6 +40,7 @@ type TPageDetailViewProps = {
   backLabel?: string;
   vocabulary?: IRelationTypeDef[];
   allSpecimens?: IPageSummary[];
+  projectPlugins?: IPluginRecord[];
   onBack: () => void;
   onNavigateSlug: (slug: string) => void;
   onOpenInGraph?: (projectSlug: string) => void;
@@ -171,6 +180,7 @@ export function PageDetailView({
   backLabel,
   vocabulary = [],
   allSpecimens = [],
+  projectPlugins = [],
   onBack,
   onNavigateSlug,
   onOpenInGraph,
@@ -207,6 +217,16 @@ export function PageDetailView({
   const [relType, setRelType] = useState("");
   const [relReason, setRelReason] = useState("");
   const [savingRelation, setSavingRelation] = useState(false);
+  const [compareSlug, setCompareSlug] = useState<string | null>(null);
+  const [pendingPlugin, setPendingPlugin] = useState<IPluginRecord | null>(null);
+  const [localPathDraft, setLocalPathDraft] = useState("");
+  const [runningPlugin, setRunningPlugin] = useState(false);
+  const [pluginError, setPluginError] = useState<string | null>(null);
+  const [pluginOutput, setPluginOutput] = useState<{
+    plugin: IPluginRecord;
+    result: IPluginRunResult;
+  } | null>(null);
+  const [pluginToast, setPluginToast] = useState<string | null>(null);
 
   useEffect(() => {
     setEditing(false);
@@ -216,7 +236,85 @@ export function PageDetailView({
     setShowAddRelation(false);
     setTimelineTechFilter("all");
     setTimelineQuery("");
+    setCompareSlug(null);
+    setPendingPlugin(null);
+    setPluginOutput(null);
+    setPluginError(null);
   }, [page.slug]);
+
+  function pluginRequiresLocalPath(p: IPluginRecord): boolean {
+    return (p.args ?? []).some((a) => a.includes("{{project_path}}"));
+  }
+
+  async function handlePickProjectLocalPath() {
+    if (isWailsDesktop()) {
+      const picked = await selectGardenDirectory();
+      if (picked) {
+        setLocalPathDraft(picked);
+        await setProjectLocalPath(page.slug, picked);
+        if (onRefreshCurrent) {
+          await onRefreshCurrent();
+        }
+      }
+    }
+  }
+
+  async function handleConfirmRunPlugin() {
+    if (!pendingPlugin || runningPlugin) {
+      return;
+    }
+    setPluginError(null);
+    const effectivePath = (page.repository?.local_path || localPathDraft).trim();
+    if (pluginRequiresLocalPath(pendingPlugin) && !effectivePath) {
+      setPluginError(t.pluginNeedsLocalPath);
+      return;
+    }
+    setRunningPlugin(true);
+    try {
+      if (effectivePath && effectivePath !== (page.repository?.local_path ?? "")) {
+        await setProjectLocalPath(page.slug, effectivePath);
+        if (onRefreshCurrent) {
+          await onRefreshCurrent();
+        }
+      }
+      const res = await runPlugin(pendingPlugin.id, pendingPlugin.hash, page.slug);
+      const ranPlugin = pendingPlugin;
+      setPendingPlugin(null);
+      if (res.output_mode === "clipboard" && res.stdout) {
+        await navigator.clipboard.writeText(res.stdout);
+        setPluginToast(t.pluginCopiedClipboardLabel);
+        setTimeout(() => setPluginToast(null), 2600);
+      } else {
+        setPluginOutput({ plugin: ranPlugin, result: res });
+      }
+    } catch (err) {
+      setPluginError(err instanceof Error ? err.message : "Plugin execution failed");
+    } finally {
+      setRunningPlugin(false);
+    }
+  }
+
+  async function handleSavePluginOutputAsNote() {
+    if (!pluginOutput) {
+      return;
+    }
+    const { plugin, result } = pluginOutput;
+    const today = new Date().toISOString().slice(0, 10);
+    const body =
+      result.output_mode === "markdown"
+        ? result.stdout
+        : `\`\`\`\n${result.stdout || result.stderr}\n\`\`\``;
+    await createUserNote({
+      title: `${plugin.name} — ${page.title} (${today})`,
+      body,
+      tags: ["plugin", plugin.id],
+      linked_projects: [page.slug],
+    });
+    setPluginOutput(null);
+    if (onRefreshCurrent) {
+      await onRefreshCurrent();
+    }
+  }
 
   useEffect(() => {
     if (!showActionsMenu) {
@@ -521,8 +619,10 @@ export function PageDetailView({
           </div>
 
           <div class="flex items-center gap-1.5">
-            {(copiedAiContext || copiedMarkdown) && (
-              <span class="font-mono text-[11px] text-primary mr-1">✓ {t.copied}</span>
+            {(copiedAiContext || copiedMarkdown || pluginToast) && (
+              <span class="font-mono text-[11px] text-primary mr-1">
+                ✓ {pluginToast || t.copied}
+              </span>
             )}
             {page.type === EPageType.Project && onOpenInGraph && (
               <button
@@ -607,6 +707,33 @@ export function PageDetailView({
                     </span>
                     <span>{t.copyMarkdownLabel}</span>
                   </button>
+
+                  {page.type === EPageType.Project && projectPlugins.length > 0 && (
+                    <>
+                      <div class="my-1 border-t border-hairline" />
+                      <div class="px-3 py-1 font-mono text-[9px] uppercase tracking-wider text-secondary">
+                        {t.pluginsSection}
+                      </div>
+                      {projectPlugins.map((plg) => (
+                        <button
+                          key={plg.id}
+                          type="button"
+                          onClick={() => {
+                            setShowActionsMenu(false);
+                            setPluginError(null);
+                            setLocalPathDraft(page.repository?.local_path ?? "");
+                            setPendingPlugin(plg);
+                          }}
+                          class="w-full text-left px-3 py-1.5 flex items-center gap-2 text-on-surface hover:bg-surface-high cursor-pointer bg-transparent border-0"
+                        >
+                          <span class="material-symbols-outlined text-[15px] text-primary">
+                            extension
+                          </span>
+                          <span class="truncate">{plg.name}</span>
+                        </button>
+                      ))}
+                    </>
+                  )}
 
                   {onDeletePage && (
                     <>
@@ -1288,8 +1415,20 @@ export function PageDetailView({
                       key={`out-${idx}`}
                       class="bg-surface-lowest border border-hairline rounded-lg p-3 text-xs"
                     >
-                      <div class="font-mono text-[10px] uppercase text-primary mb-1">
-                        {rel.type} · {t.outgoingLabel}
+                      <div class="flex items-center justify-between gap-2 mb-1">
+                        <div class="font-mono text-[10px] uppercase text-primary">
+                          {rel.type} · {t.outgoingLabel}
+                        </div>
+                        {rel.type === "alternative_to" && (
+                          <button
+                            type="button"
+                            onClick={() => setCompareSlug(rel.target)}
+                            class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-primary-soft border border-primary/30 font-mono text-[10px] text-primary hover:opacity-90 cursor-pointer"
+                          >
+                            <span class="material-symbols-outlined text-[12px]">compare_arrows</span>
+                            <span>{t.compareLabel}</span>
+                          </button>
+                        )}
                       </div>
                       <button
                         type="button"
@@ -1306,8 +1445,20 @@ export function PageDetailView({
                       key={`in-${idx}`}
                       class="bg-surface-lowest border border-hairline rounded-lg p-3 text-xs"
                     >
-                      <div class="font-mono text-[10px] uppercase text-tertiary mb-1">
-                        {inv.inverse_label} · {t.inverseLabel}
+                      <div class="flex items-center justify-between gap-2 mb-1">
+                        <div class="font-mono text-[10px] uppercase text-tertiary">
+                          {inv.inverse_label} · {t.inverseLabel}
+                        </div>
+                        {inv.type === "alternative_to" && (
+                          <button
+                            type="button"
+                            onClick={() => setCompareSlug(inv.source_slug)}
+                            class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-primary-soft border border-primary/30 font-mono text-[10px] text-primary hover:opacity-90 cursor-pointer"
+                          >
+                            <span class="material-symbols-outlined text-[12px]">compare_arrows</span>
+                            <span>{t.compareLabel}</span>
+                          </button>
+                        )}
                       </div>
                       <button
                         type="button"
@@ -1387,6 +1538,157 @@ export function PageDetailView({
           </section>
         </aside>
       </div>
+
+      {compareSlug && (
+        <ComparatorModal
+          t={t}
+          leftDetail={detail}
+          rightSlug={compareSlug}
+          mermaidEnabled={mermaidEnabled}
+          plantUmlUrl={plantUmlUrl}
+          resolvedTheme={resolvedTheme}
+          onClose={() => setCompareSlug(null)}
+          onNavigateSlug={onNavigateSlug}
+        />
+      )}
+
+      {pendingPlugin && (
+        <div
+          class="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50"
+          onClick={() => setPendingPlugin(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            class="bg-surface-low border border-hairline rounded-xl p-6 w-full max-w-lg flex flex-col gap-3.5 text-xs shadow-2xl"
+          >
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined text-tertiary text-[20px]">extension</span>
+              <h3 class="font-serif text-xl text-on-surface m-0">
+                {pendingPlugin.name} — {t.pluginConfirmRunTitle}
+              </h3>
+            </div>
+            <p class="text-on-surface-variant m-0 leading-relaxed">{t.pluginConfirmRunBody}</p>
+
+            {pluginRequiresLocalPath(pendingPlugin) && (
+              <div class="flex flex-col gap-1.5">
+                <label class="font-mono text-[10px] uppercase text-secondary">
+                  {t.setLocalPathLabel} ({`{{project_path}}`})
+                </label>
+                <div class="flex gap-2">
+                  <input
+                    value={localPathDraft}
+                    onInput={(e) => setLocalPathDraft((e.currentTarget as HTMLInputElement).value)}
+                    placeholder="/path/to/project"
+                    class="flex-1 bg-surface-lowest border border-hairline rounded-md px-2.5 py-1.5 font-mono text-xs text-on-surface"
+                  />
+                  {isWailsDesktop() && (
+                    <button
+                      type="button"
+                      onClick={() => void handlePickProjectLocalPath()}
+                      class="px-2.5 py-1.5 rounded-md bg-surface-container border border-hairline hover:border-primary text-xs text-on-surface cursor-pointer shrink-0"
+                    >
+                      {t.selectFolder}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <code class="font-mono text-[11px] bg-surface-lowest border border-hairline rounded-lg px-3 py-2 text-on-surface break-all">
+              {pendingPlugin.command}{" "}
+              {(pendingPlugin.args ?? [])
+                .map((a) =>
+                  a
+                    .replace(/\{\{project_path\}\}/g, localPathDraft || "<project_path>")
+                    .replace(/\{\{project_slug\}\}/g, page.slug)
+                )
+                .join(" ")}
+            </code>
+
+            {pluginError && (
+              <div class="px-3 py-2 rounded bg-error-soft border border-error/30 text-error font-mono text-[11px]">
+                {pluginError}
+              </div>
+            )}
+
+            <div class="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setPendingPlugin(null)}
+                class="px-3 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-secondary cursor-pointer"
+              >
+                {t.cancelLabel}
+              </button>
+              <button
+                type="button"
+                disabled={runningPlugin}
+                onClick={() => void handleConfirmRunPlugin()}
+                class="px-3.5 py-1.5 rounded-md bg-tertiary text-white text-xs font-medium hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              >
+                {runningPlugin ? "..." : t.pluginConfirmRunAction}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pluginOutput && (
+        <div
+          class="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50"
+          onClick={() => setPluginOutput(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            class="bg-surface-low border border-hairline rounded-xl p-6 w-full max-w-3xl max-h-[88vh] flex flex-col gap-3 text-xs shadow-2xl"
+          >
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-hairline">
+              <div>
+                <h3 class="font-serif text-xl text-on-surface m-0">{pluginOutput.plugin.name}</h3>
+                <div class="font-mono text-[10px] text-secondary mt-0.5">
+                  exit {pluginOutput.result.exit_code} · {pluginOutput.result.duration_ms}ms
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void navigator.clipboard.writeText(pluginOutput.result.stdout)}
+                  class="px-2.5 py-1 rounded-md bg-surface-container border border-hairline hover:border-primary text-xs text-on-surface cursor-pointer"
+                >
+                  {t.copyMarkdownLabel}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSavePluginOutputAsNote()}
+                  class="px-2.5 py-1 rounded-md bg-primary text-on-primary text-xs font-medium cursor-pointer"
+                >
+                  {t.pluginSaveAsNoteLabel}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPluginOutput(null)}
+                  class="px-2 py-1 rounded-md bg-surface-container border border-hairline text-xs text-secondary cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+            <div class="overflow-y-auto flex-1 bg-surface-lowest border border-hairline rounded-lg p-4">
+              {pluginOutput.result.output_mode === "markdown" && pluginOutput.result.stdout ? (
+                <MarkdownView
+                  content={pluginOutput.result.stdout}
+                  mermaidEnabled={mermaidEnabled}
+                  plantUmlUrl={plantUmlUrl}
+                  resolvedTheme={resolvedTheme}
+                />
+              ) : (
+                <pre class="m-0 font-mono text-[11px] text-on-surface whitespace-pre-wrap">
+                  {pluginOutput.result.stdout || pluginOutput.result.stderr}
+                </pre>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

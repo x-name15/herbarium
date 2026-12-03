@@ -12,6 +12,7 @@ import (
 	"github.com/x-name15/herbarium/internal/garden"
 	"github.com/x-name15/herbarium/internal/index"
 	"github.com/x-name15/herbarium/internal/model"
+	"github.com/x-name15/herbarium/internal/plugins"
 	"github.com/x-name15/herbarium/internal/registry"
 	"github.com/x-name15/herbarium/internal/state"
 	"github.com/x-name15/herbarium/internal/vocabulary"
@@ -138,8 +139,9 @@ type Service struct {
 	garden    *garden.Store
 	vocab     *vocabulary.Store
 	reg       *registry.Store
-	state     *state.Store
-	index     *index.Store
+	state      *state.Store
+	index      *index.Store
+	plugins    *plugins.Store
 	now        func() time.Time
 	eventsMu   sync.Mutex
 	eventSubs  map[chan GardenEvent]struct{}
@@ -188,6 +190,7 @@ func Open(cfg config.Config) (*Service, error) {
 		reg:        rStore,
 		state:      stStore,
 		index:      idxStore,
+		plugins:    plugins.NewStore(cfg.GardenDir),
 		now:        func() time.Time { return time.Now().UTC() },
 		eventSubs:  make(map[chan GardenEvent]struct{}),
 		webhooks:   append([]config.WebhookConfig(nil), cfg.Webhooks...),

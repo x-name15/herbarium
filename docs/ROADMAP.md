@@ -66,13 +66,14 @@
 
 ---
 
-## 0.5.0 — External Local Plugins, Active Review & Comparators
+## 0.5.0 — Localhost Hardening, External Local Plugins, Alternatives Comparator & `.zip` Backup
 
-**What gets built:**
-- **External Local Plugin System (Go core integration + Sidebar workspace):** Declarative plugin manifests under `.herbarium/plugins/<name>/plugin.yaml` executed on-demand via Go `exec.CommandContext` (zero embedded Node/Python runtime in Herbarium). Works seamlessly with any local CLI or npm/Python/Go/Rust package (e.g., `npx repomix` for XML repo compression, `npx @mrjacket/smile` for repo linting/audits, custom exporters, or source validators), routing output cleanly to `clipboard`, an in-app `markdown`/`text` result viewer, or saving directly as an associated `note` on the project. Includes a dedicated **Plugins** sidebar workspace listing each plugin in a quick-jump submenu (mirroring Settings), where selecting a plugin opens both a **live YAML hot-editor** (`plugin.yaml`) and an **enable/disable toggle**.
-- **2-Minute Active Review Mode (*Repaso de 2 min*):** Flashcard-style active recall session inside *Review Queue* surfacing 5 pending (`new`/`seen`) or stale (`>60d`) technologies/concepts with reveal-and-rate progression.
-- **Side-by-Side Alternatives Comparator (`alternative_to`):** Two-column visual comparison of technologies linked via `alternative_to`, highlighting real recorded project decisions where one was chosen over the other.
-- **One-Click Full Garden `.zip` Backup:** Export a complete portable `.zip` snapshot of the garden (Markdown files, vocabulary, and learning state) directly from Settings.
+**What was built:**
+- **Localhost Security Hardening:** Strict loopback `Host` validation (DNS rebinding defense on `/api/*` and `/mcp*`), `Origin` checks on mutating endpoints, and an in-memory ephemeral `X-Herbarium-Token` passed exclusively through Wails Desktop bindings.
+- **External Local Plugin System (`internal/plugins/` + `PluginsView.tsx`):** Declarative manifests in `.herbarium/plugins/<name>/plugin.yaml` executed on-demand via Go `exec.CommandContext` (no shell, never exposed to MCP, explicit SHA-256 hash confirmation). Works with any local CLI (`npx @mrjacket/smile`, `npx repomix`, Python/Go/Rust tools) with a dedicated **Plugins** sidebar workspace (quick-jump submenu, live YAML hot-editor, enable/disable toggle) and optional `local_path` per project.
+- **Side-by-Side Alternatives Comparator (`alternative_to`):** Two-column visual comparison of technologies/concepts linked via `alternative_to`, surfacing recorded project decisions side by side.
+- **One-Click Full Garden `.zip` Backup:** Portable `.zip` export of the garden directly from Settings (excluding rebuildable `index.db`).
+- **Settings Transparency:** Clear `Coming soon` badge on `verification_mode: agent`.
 
 **Done when:**
-- Developers can drop a local plugin manifest into `.herbarium/plugins/` and invoke it from Herbarium Desktop/CLI, run active recall reviews, compare alternative technologies side by side, and export full `.zip` garden backups offline.
+- Developers can safely run local CLI plugins (`@mrjacket/smile`, `repomix`, etc.) from Herbarium Desktop with `Host`/`Origin`/token hardening, compare `alternative_to` technologies side by side, and export full `.zip` garden backups offline.

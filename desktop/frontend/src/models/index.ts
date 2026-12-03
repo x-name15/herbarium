@@ -108,6 +108,7 @@ export type TWorkspaceRoute =
   | "notes"
   | "review-queue"
   | "graph"
+  | "plugins"
   | "search"
   | "proposals"
   | "settings";
@@ -155,6 +156,7 @@ export interface IRepositoryRef {
   remote?: string;
   subpath?: string;
   local_id?: string;
+  local_path?: string;
 }
 
 /**
@@ -466,6 +468,37 @@ export interface IGraphPayload {
 }
 
 /**
+ * Local external CLI plugin manifest record returned by GET /api/v1/plugins.
+ */
+export interface IPluginRecord {
+  id: string;
+  name: string;
+  description?: string;
+  enabled: boolean;
+  scope: "project" | "garden";
+  command: string;
+  args?: string[];
+  timeout_seconds?: number;
+  output?: "markdown" | "text" | "clipboard" | "note";
+  raw_yaml: string;
+  hash: string;
+}
+
+/**
+ * Execution output returned by POST /api/v1/plugins/{id}/run.
+ */
+export interface IPluginRunResult {
+  plugin_id: string;
+  command: string;
+  args: string[];
+  stdout: string;
+  stderr: string;
+  exit_code: number;
+  duration_ms: number;
+  output_mode: "markdown" | "text" | "clipboard" | "note";
+}
+
+/**
  * Live status returned by the Wails desktop shell when running natively.
  */
 export interface IDesktopStatus {
@@ -473,6 +506,7 @@ export interface IDesktopStatus {
   ready: boolean;
   garden_dir: string;
   api_base_url: string;
+  api_token?: string;
   mcp_endpoint: string;
   minimize_to_tray: boolean;
   start_on_login: boolean;

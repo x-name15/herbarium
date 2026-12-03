@@ -4,6 +4,25 @@ All notable changes to Herbarium are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-03 — Localhost Security Hardening, External Local Plugins, Alternatives Comparator, and Full `.zip` Garden Backup
+
+### Security
+- **Localhost `Host` / `Origin` validation (`internal/api/router.go`, `internal/server/server.go`):** Rejects non-loopback `Host` headers (`403 Forbidden`, defending against DNS rebinding on both `/api/*` and `/mcp*`) and blocks external `Origin` headers on mutating API requests.
+- **Ephemeral Desktop session token (`X-Herbarium-Token`):** Herbarium Desktop generates a 32-byte in-memory cryptographic token on startup exposed only via Wails native bindings (`GetStatus()`), required on all mutating `/api/v1/*` requests, all `/api/v1/plugins/*` routes, and `/api/v1/garden/backup`.
+- **Strict MCP plugin isolation:** Local plugins are never exposed to `/mcp`, execute directly via `exec.CommandContext` without a shell, and require explicit UI confirmation matching the current `plugin.yaml` SHA-256 hash.
+
+### Added
+- **External Local Plugin System (`internal/plugins/`, `PluginsView.tsx`, `Sidebar.tsx`, `PageDetailView.tsx`):**
+  - Dedicated **Plugins** sidebar workspace with quick-jump submenu pills, generic `project`/`garden` YAML templates, a **live YAML hot-editor** (`plugin.yaml` with `Ctrl+S`), and an **enable/disable toggle**.
+  - Optional `local_path` on Projects (with Wails native folder picker) so project-scoped plugins resolve `{{project_path}}` cleanly from the Project `•••` menu, routing output to `clipboard`, an in-app `markdown`/`text` viewer, or saving directly as an associated Note.
+- **Side-by-Side Alternatives Comparator (`ComparatorModal.tsx`):** Technologies and Concepts linked via `alternative_to` display a **Compare** button opening a two-column comparison of both pages alongside their recorded project decisions.
+- **One-Click Full `.zip` Garden Backup (`GET /api/v1/garden/backup`, `SettingsView.tsx`):** Streams a portable `.zip` snapshot of all Markdown files, vocabulary, learning `state.db`, config, and plugins (excluding rebuildable `index.db`).
+
+### Changed
+- **Settings transparency (`SettingsView.tsx`):** Added an explicit **`Coming soon`** badge and note on the *Agent-assisted verifier* card (`verification_mode: agent`) clarifying that it currently stores the preference only while manual review remains active.
+
+---
+
 ## [0.4.2] - 2026-12-03 — Nested Decision Commits, Project Mastery Bar, Manual Relations, AI Context, and Garden Health
 
 ### Added

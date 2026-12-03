@@ -74,6 +74,29 @@ export interface ITranslations {
   healthOrphansLabel: string;
   healthBrokenLinksLabel: string;
   healthUnsourcedLabel: string;
+  pluginsSection: string;
+  pluginsTitle: string;
+  pluginsSubtitle: string;
+  newPluginLabel: string;
+  pluginEnabledLabel: string;
+  pluginDisabledLabel: string;
+  pluginSaveYamlLabel: string;
+  pluginRunNowLabel: string;
+  pluginConfirmRunTitle: string;
+  pluginConfirmRunBody: string;
+  pluginConfirmRunAction: string;
+  pluginEmptyLabel: string;
+  pluginNeedsLocalPath: string;
+  setLocalPathLabel: string;
+  pluginSaveAsNoteLabel: string;
+  pluginCopiedClipboardLabel: string;
+  exportBackupZipLabel: string;
+  comingSoonBadge: string;
+  agentVerifComingSoonNote: string;
+  compareLabel: string;
+  comparatorTitle: string;
+  comparatorDecisionsTitle: string;
+  comparatorNoDecisions: string;
   graphSubtitle: string;
   graphProjectSelectorLabel: string;
   graphNoProjects: string;
@@ -303,6 +326,29 @@ const EN: ITranslations = {
   healthOrphansLabel: "Orphan pages",
   healthBrokenLinksLabel: "Broken links",
   healthUnsourcedLabel: "Unsourced agent pages",
+  pluginsSection: "Plugins",
+  pluginsTitle: "Local Plugins",
+  pluginsSubtitle: "Run your own local CLI tools via declarative plugin.yaml manifests. Never exposed to MCP.",
+  newPluginLabel: "New Plugin",
+  pluginEnabledLabel: "Enabled",
+  pluginDisabledLabel: "Disabled",
+  pluginSaveYamlLabel: "Save plugin.yaml",
+  pluginRunNowLabel: "Run Plugin",
+  pluginConfirmRunTitle: "Confirm local command execution",
+  pluginConfirmRunBody: "Review the exact command and arguments below before running this plugin on your machine.",
+  pluginConfirmRunAction: "Run command",
+  pluginEmptyLabel: "No local plugins installed yet. Create a plugin.yaml manifest to connect any local CLI tool.",
+  pluginNeedsLocalPath: "Select this project's local folder first so {{project_path}} can be resolved.",
+  setLocalPathLabel: "Set local folder",
+  pluginSaveAsNoteLabel: "Save as Note",
+  pluginCopiedClipboardLabel: "Output copied to clipboard",
+  exportBackupZipLabel: "Export Backup (.zip)",
+  comingSoonBadge: "Coming soon",
+  agentVerifComingSoonNote: "Preference only for now — automatic agent verification is not active yet; manual review remains in effect.",
+  compareLabel: "Compare",
+  comparatorTitle: "Side-by-Side Comparison",
+  comparatorDecisionsTitle: "Recorded Project Decisions",
+  comparatorNoDecisions: "No project decisions recorded for this option yet.",
   graphSubtitle: "Inspect the technologies, concepts, and reasoned dependencies of a specific project.",
   graphProjectSelectorLabel: "Project",
   graphNoProjects: "Register a project first to explore its dependency and relationship map.",
@@ -569,6 +615,29 @@ const ES: ITranslations = {
   healthOrphansLabel: "Páginas huérfanas",
   healthBrokenLinksLabel: "Enlaces rotos",
   healthUnsourcedLabel: "Agente sin fuentes",
+  pluginsSection: "Plugins",
+  pluginsTitle: "Plugins Locales",
+  pluginsSubtitle: "Ejecuta tus propias herramientas CLI locales mediante manifiestos plugin.yaml. Nunca expuesto a MCP.",
+  newPluginLabel: "Nuevo plugin",
+  pluginEnabledLabel: "Activo",
+  pluginDisabledLabel: "Desactivado",
+  pluginSaveYamlLabel: "Guardar plugin.yaml",
+  pluginRunNowLabel: "Ejecutar plugin",
+  pluginConfirmRunTitle: "Confirmar ejecución de comando local",
+  pluginConfirmRunBody: "Revisa el comando exacto y sus argumentos antes de ejecutar este plugin en tu equipo.",
+  pluginConfirmRunAction: "Ejecutar comando",
+  pluginEmptyLabel: "Aún no tienes plugins locales. Crea un manifiesto plugin.yaml para conectar cualquier herramienta CLI local.",
+  pluginNeedsLocalPath: "Selecciona primero la carpeta local de este proyecto para resolver {{project_path}}.",
+  setLocalPathLabel: "Asignar carpeta local",
+  pluginSaveAsNoteLabel: "Guardar como Nota",
+  pluginCopiedClipboardLabel: "Salida copiada al portapapeles",
+  exportBackupZipLabel: "Exportar Backup (.zip)",
+  comingSoonBadge: "Próximamente",
+  agentVerifComingSoonNote: "Solo guarda la preferencia por ahora — la verificación automática por agente aún no está activa; sigue rigiendo la revisión manual.",
+  compareLabel: "Comparar",
+  comparatorTitle: "Comparación lado a lado",
+  comparatorDecisionsTitle: "Decisiones registradas en proyectos",
+  comparatorNoDecisions: "Aún no hay decisiones de proyecto registradas para esta opción.",
   graphSubtitle: "Explora las tecnologías, conceptos y dependencias razonadas de cada proyecto.",
   graphProjectSelectorLabel: "Proyecto",
   graphNoProjects: "Registra un proyecto primero para explorar su mapa de dependencias y relaciones.",

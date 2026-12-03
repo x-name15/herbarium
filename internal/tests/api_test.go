@@ -30,6 +30,7 @@ func doReq(h http.Handler, method, target, body string) *httptest.ResponseRecord
 		buf = &bytes.Buffer{}
 	}
 	req := httptest.NewRequest(method, target, buf)
+	req.Host = "127.0.0.1:4321"
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -112,6 +113,7 @@ func TestAPIEndToEndWorkflow(t *testing.T) {
 
 	// Wails WebView2 origin must be accepted by local CORS middleware.
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/settings", nil)
+	req.Host = "127.0.0.1:4321"
 	req.Header.Set("Origin", "http://wails.localhost")
 	corsRec := httptest.NewRecorder()
 	h.ServeHTTP(corsRec, req)

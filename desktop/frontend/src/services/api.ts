@@ -10,6 +10,8 @@ import {
   IHealthResponse,
   IPageDetail,
   IPageSummary,
+  IPluginRecord,
+  IPluginRunResult,
   IRegisterProjectInput,
   IRelation,
   IRelationProposal,
@@ -57,6 +59,7 @@ export function openExternalUrl(url: string): void {
 }
 
 let apiBaseUrl = "";
+let apiToken = "";
 
 /**
  * Configures the base HTTP URL used for Herbarium API requests (set dynamically in Wails mode).
@@ -65,6 +68,15 @@ let apiBaseUrl = "";
  */
 export function setApiBaseUrl(baseUrl: string): void {
   apiBaseUrl = baseUrl.replace(/\/$/, "");
+}
+
+/**
+ * Stores the ephemeral session token provided by Wails Desktop for authenticated local API calls.
+ *
+ * @param token - Hex token generated in memory by the desktop launcher.
+ */
+export function setApiToken(token: string): void {
+  apiToken = token;
 }
 
 /**
@@ -89,6 +101,9 @@ export async function fetchDesktopStatus(): Promise<IDesktopStatus | null> {
   const status = await fn();
   if (status.api_base_url) {
     setApiBaseUrl(status.api_base_url);
+  }
+  if (status.api_token) {
+    setApiToken(status.api_token);
   }
   return status;
 }
@@ -170,6 +185,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${apiBaseUrl}${path}`, {
     headers: {
       "Content-Type": "application/json",
+      ...(apiToken ? { "X-Herbarium-Token": apiToken } : {}),
       ...(init?.headers ?? {}),
     },
     ...init,
@@ -616,4 +632,98 @@ export async function fetchProjectAIContext(slug: string): Promise<string> {
  */
 export function fetchGardenHealth(): Promise<IGardenHealthReport> {
   return requestJson<IGardenHealthReport>("/api/v1/health/garden");
+}
+
+/**
+ * Returns the authenticated download URL for a full portable .zip backup of the garden.
+ *
+ * @returns Backup download URL.
+ */
+export function getGardenBackupUrl(): string {
+  const qs = apiToken ? `?token=${encodeURIComponent(apiToken)}` : "";
+  return `${apiBaseUrl}/api/v1/garden/backup${qs}`;
+}
+
+/**
+ * Persists the optional local checkout directory on a Project page for local plugin execution.
+ *
+ * @param slug - Project slug.
+ * @param localPath - Absolute local directory path.
+ */
+export async function setProjectLocalPath(slug: string, localPath: string): Promise<void> {
+  await requestJson(`/api/v1/projects/${encodeURIComponent(slug)}/local-path`, {
+    method: "PATCH",
+    body: JSON.stringify({ local_path: localPath }),
+  });
+}
+
+/**
+ * Lists all local CLI plugins discovered in .herbarium/plugins/.
+ *
+ * @returns Array of {@link IPluginRecord}.
+ */
+export async function fetchPlugins(): Promise<IPluginRecord[]> {
+  const data = await requestJson<{ plugins: IPluginRecord[] }>("/api/v1/plugins");
+  return data.plugins ?? [];
+}
+
+/**
+ * Validates and saves raw plugin.yaml content for a local plugin.
+ *
+ * @param id - Canonical plugin identifier.
+ * @param rawYaml - Raw YAML manifest content.
+ * @returns Saved {@link IPluginRecord}.
+ */
+export function savePluginYAML(id: string, rawYaml: string): Promise<IPluginRecord> {
+  return requestJson<IPluginRecord>(`/api/v1/plugins/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify({ raw_yaml: rawYaml }),
+  });
+}
+
+/**
+ * Enables or disables an existing local plugin.
+ *
+ * @param id - Plugin identifier.
+ * @param enabled - Target enabled state.
+ * @returns Updated {@link IPluginRecord}.
+ */
+export function setPluginEnabled(id: string, enabled: boolean): Promise<IPluginRecord> {
+  return requestJson<IPluginRecord>(`/api/v1/plugins/${encodeURIComponent(id)}/enabled`, {
+    method: "PATCH",
+    body: JSON.stringify({ enabled }),
+  });
+}
+
+/**
+ * Deletes a local plugin directory and its manifest.
+ *
+ * @param id - Plugin identifier.
+ */
+export async function deletePlugin(id: string): Promise<void> {
+  await requestJson(`/api/v1/plugins/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
+/**
+ * Executes an enabled local plugin after explicit user confirmation of its manifest SHA-256 hash.
+ *
+ * @param id - Plugin identifier.
+ * @param confirmedHash - SHA-256 hash of the reviewed plugin.yaml.
+ * @param projectSlug - Optional project slug for scope: project plugins.
+ * @returns {@link IPluginRunResult}.
+ */
+export function runPlugin(
+  id: string,
+  confirmedHash: string,
+  projectSlug?: string
+): Promise<IPluginRunResult> {
+  return requestJson<IPluginRunResult>(`/api/v1/plugins/${encodeURIComponent(id)}/run`, {
+    method: "POST",
+    body: JSON.stringify({
+      confirmed_hash: confirmedHash,
+      project_slug: projectSlug ?? "",
+    }),
+  });
 }

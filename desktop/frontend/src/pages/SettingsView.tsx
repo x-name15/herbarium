@@ -12,6 +12,7 @@ import {
   fetchAgentInstructions,
   fetchAgentSkill,
   fetchGardenHealth,
+  getGardenBackupUrl,
   getStateExportUrl,
   installAgentSkill,
   isWailsDesktop,
@@ -462,6 +463,14 @@ export function SettingsView({
           >
             {t.exportJson}
           </a>
+          <a
+            href={getGardenBackupUrl()}
+            download="herbarium-backup.zip"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary no-underline"
+          >
+            <span class="material-symbols-outlined text-[14px] text-primary">folder_zip</span>
+            <span>{t.exportBackupZipLabel}</span>
+          </a>
           <button
             type="button"
             disabled={scanningHealth}
@@ -579,8 +588,16 @@ export function SettingsView({
                 : "bg-surface-lowest border-hairline"
             }`}
           >
-            <div class="font-medium text-sm text-on-surface">{t.settingsAgentVerifTitle}</div>
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-medium text-sm text-on-surface">{t.settingsAgentVerifTitle}</div>
+              <span class="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded bg-tertiary-soft border border-tertiary-border text-tertiary shrink-0">
+                {t.comingSoonBadge}
+              </span>
+            </div>
             <div class="text-xs text-secondary mt-1">{t.settingsAgentVerifDesc}</div>
+            <div class="text-[11px] text-tertiary mt-1.5 leading-snug">
+              {t.agentVerifComingSoonNote}
+            </div>
           </button>
         </div>
 

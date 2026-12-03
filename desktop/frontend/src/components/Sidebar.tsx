@@ -24,6 +24,7 @@ type TSidebarProps = {
     notes: number;
     reviewQueue: number;
     pendingProposals: number;
+    enabledPlugins: number;
   };
   resolvedTheme: "light" | "dark";
   onNavigate: (route: TWorkspaceRoute) => void;
@@ -249,6 +250,22 @@ export function Sidebar({
                 <span class="material-symbols-outlined text-[16px]">account_tree</span>
                 <span>{t.relationshipMap}</span>
               </span>
+            </button>
+
+            <button
+              type="button"
+              class={navItemClass(route === "plugins")}
+              onClick={() => onNavigate("plugins")}
+            >
+              <span class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[16px]">extension</span>
+                <span>{t.pluginsSection}</span>
+              </span>
+              {counts.enabledPlugins > 0 && (
+                <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface-container text-secondary">
+                  {counts.enabledPlugins}
+                </span>
+              )}
             </button>
           </nav>
         </div>

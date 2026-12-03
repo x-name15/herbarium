@@ -9,6 +9,7 @@ import {
   IHealthResponse,
   IPageDetail,
   IPageSummary,
+  IPluginRecord,
   IRelationProposal,
   IRelationTypeDef,
   IUserSettings,
@@ -24,6 +25,7 @@ import {
   fetchHealth,
   fetchPageDetail,
   fetchPages,
+  fetchPlugins,
   fetchProposals,
   fetchSettings,
   fetchVocabulary,
@@ -52,6 +54,7 @@ import {
   STALE_THRESHOLD_DAYS,
 } from "./pages/ReviewQueueView";
 import { RelationshipMapView } from "./pages/RelationshipMapView";
+import { PluginsView } from "./pages/PluginsView";
 import { checkForUpdates } from "./services/updates";
 
 type TNavHistoryEntry = {
@@ -118,6 +121,7 @@ export function App() {
   const [prelinkNote, setPrelinkNote] = useState<TPrelinkTarget | null>(null);
   const [proposals, setProposals] = useState<IRelationProposal[]>([]);
   const [vocabulary, setVocabulary] = useState<IRelationTypeDef[]>([]);
+  const [pluginsList, setPluginsList] = useState<IPluginRecord[]>([]);
   const [selectedDetail, setSelectedDetail] = useState<IPageDetail | null>(null);
   const selectedSlugRef = useRef<string | null>(null);
   const [navHistory, setNavHistory] = useState<TNavHistoryEntry[]>([]);
@@ -193,7 +197,7 @@ export function App() {
         return;
       }
 
-      const [h, s, prj, tech, cpt, reqNotes, notesList, propsList, vocab] = await Promise.all([
+      const [h, s, prj, tech, cpt, reqNotes, notesList, propsList, vocab, pluginsData] = await Promise.all([
         fetchHealth(),
         fetchSettings(),
         fetchPages(EPageType.Project),
@@ -203,6 +207,7 @@ export function App() {
         fetchPages(EPageType.Note),
         fetchProposals(),
         fetchVocabulary(),
+        fetchPlugins().catch(() => [] as IPluginRecord[]),
       ]);
 
       setHealth(h);
@@ -222,6 +227,7 @@ export function App() {
       setUserNotes(notesList);
       setProposals(propsList);
       setVocabulary(vocab);
+      setPluginsList(pluginsData);
       setGraphRefreshSignal((n) => n + 1);
       setBooting(false);
     } catch (err) {
@@ -337,6 +343,7 @@ export function App() {
       "review-queue": t.reviewQueue,
       proposals: t.relationProposals,
       graph: t.relationshipMap,
+      plugins: t.pluginsSection,
       search: t.searchPlaceholder,
       settings: t.settings,
     };
@@ -419,6 +426,7 @@ export function App() {
             notes: userNotes.length,
             reviewQueue: reviewQueueItems.length,
             pendingProposals,
+            enabledPlugins: pluginsList.filter((p) => p.enabled).length,
           }}
           resolvedTheme={resolvedTheme}
           onNavigate={(next) => {
@@ -475,6 +483,7 @@ export function App() {
             backLabel={resolveBackLabel()}
             vocabulary={vocabulary}
             allSpecimens={[...projects, ...technologies, ...concepts]}
+            projectPlugins={pluginsList.filter((p) => p.enabled && p.scope === "project")}
             onBack={handleSmartBack}
             onNavigateSlug={(slug) => void openPage(slug)}
             onRefreshCurrent={async () => {
@@ -555,6 +564,15 @@ export function App() {
             resolvedTheme={resolvedTheme}
             refreshSignal={graphRefreshSignal}
             onSelectSlug={(slug) => void openPage(slug)}
+          />
+        ) : route === "plugins" ? (
+          <PluginsView
+            t={t}
+            plugins={pluginsList}
+            onRefreshPlugins={async () => {
+              const latest = await fetchPlugins();
+              setPluginsList(latest);
+            }}
           />
         ) : route === "review-queue" ? (
           <ReviewQueueView

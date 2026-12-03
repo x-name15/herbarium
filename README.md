@@ -4,7 +4,7 @@
 
 Herbarium is a local-first, single-user learning notebook that AI coding agents populate while working on your real tickets. It records what technologies and concepts you touch, how each project uses them, and why technical decisions were made — always with explicit sources — so you learn on the go without being left out of the process.
 
-**Current status:** `0.4.1` released — 100% offline-first Wails desktop app & Go CLI with hybrid Markdown + SQLite FTS5 storage, 10 MCP tools, project-scoped interactive Relationship Map, chronological Project Decision History, free user notes (`notes/`), bidirectional associated notes, inline Markdown editing, offline Mermaid & local PlantUML diagrams, Review Queue, one-click Project Pliego/Dossier export, optional local webhooks (n8n), guarded Stable/Pre-release update channel, and one-click Agent Skill installer.
+**Current status:** `0.5.0` — 100% offline-first Wails desktop app & Go CLI with localhost security hardening (`Host`/`Origin` + ephemeral desktop session token), External Local Plugin System (`.herbarium/plugins/*/plugin.yaml`), side-by-side `alternative_to` Comparator, one-click `.zip` Garden Backup, project-scoped Relationship Map, nested Decision Commits, AI Context export, Garden Health diagnostics, free user notes, inline Markdown editing, offline Mermaid & PlantUML diagrams, and 10 MCP tools.
 
 ![Herbarium v0.4 Desktop Preview](.github/images/herbarium_0.4.0.png)
 
