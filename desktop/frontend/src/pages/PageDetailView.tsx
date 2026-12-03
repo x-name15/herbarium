@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import {
   EPageType,
   EReviewStatus,
@@ -186,6 +186,8 @@ export function PageDetailView({
   const [copiedMarkdown, setCopiedMarkdown] = useState(false);
   const [copiedAiContext, setCopiedAiContext] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showActionsMenu, setShowActionsMenu] = useState(false);
+  const actionsMenuRef = useRef<HTMLDivElement | null>(null);
   const [editing, setEditing] = useState(false);
   const [editTab, setEditTab] = useState<"write" | "preview">("write");
   const [editTitle, setEditTitle] = useState(page.title);
@@ -209,11 +211,26 @@ export function PageDetailView({
   useEffect(() => {
     setEditing(false);
     setConfirmDelete(false);
+    setShowActionsMenu(false);
     setAddingCommitKey(null);
     setShowAddRelation(false);
     setTimelineTechFilter("all");
     setTimelineQuery("");
   }, [page.slug]);
+
+  useEffect(() => {
+    if (!showActionsMenu) {
+      return;
+    }
+    const onPointerDown = (e: PointerEvent) => {
+      if (actionsMenuRef.current && !actionsMenuRef.current.contains(e.target as Node)) {
+        setShowActionsMenu(false);
+        setConfirmDelete(false);
+      }
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    return () => window.removeEventListener("pointerdown", onPointerDown);
+  }, [showActionsMenu]);
 
   async function handleCopyAiContext() {
     const text = await fetchProjectAIContext(page.slug);
@@ -503,80 +520,121 @@ export function PageDetailView({
             <span class="text-secondary">slug: {page.slug}</span>
           </div>
 
-          <div class="flex flex-wrap items-center gap-1.5">
+          <div class="flex items-center gap-1.5">
+            {(copiedAiContext || copiedMarkdown) && (
+              <span class="font-mono text-[11px] text-primary mr-1">✓ {t.copied}</span>
+            )}
             {page.type === EPageType.Project && onOpenInGraph && (
               <button
                 type="button"
                 onClick={() => onOpenInGraph(page.slug)}
-                class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-surface-container border border-hairline text-[11px] text-on-surface hover:border-primary cursor-pointer"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface-container border border-hairline text-[11px] text-on-surface hover:border-primary cursor-pointer"
               >
-                <span class="material-symbols-outlined text-[13px] text-primary">account_tree</span>
+                <span class="material-symbols-outlined text-[14px] text-primary">account_tree</span>
                 <span>{t.viewInMapLabel}</span>
               </button>
-            )}
-            {page.type === EPageType.Project && (
-              <button
-                type="button"
-                onClick={() => void handleCopyAiContext()}
-                class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-surface-container border border-hairline text-[11px] text-on-surface hover:border-primary cursor-pointer"
-              >
-                <span class="material-symbols-outlined text-[13px] text-primary">
-                  {copiedAiContext ? "check" : "smart_toy"}
-                </span>
-                <span>{copiedAiContext ? t.copied : t.copyAiContextLabel}</span>
-              </button>
-            )}
-            {page.type === EPageType.Project && (
-              <a
-                href={getProjectDossierUrl(page.slug)}
-                download={`${page.slug}-pliego.md`}
-                class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-primary-soft border border-primary/30 text-[11px] text-primary font-medium hover:opacity-90 no-underline"
-              >
-                <span class="material-symbols-outlined text-[13px]">menu_book</span>
-                <span>{t.exportDossierLabel}</span>
-              </a>
             )}
             {onUpdatePage && !editing && (
               <button
                 type="button"
                 onClick={startEditing}
-                class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-surface-container border border-hairline text-[11px] text-on-surface hover:border-primary cursor-pointer"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface-container border border-hairline text-[11px] text-on-surface hover:border-primary cursor-pointer"
               >
-                <span class="material-symbols-outlined text-[13px]">edit</span>
+                <span class="material-symbols-outlined text-[14px]">edit</span>
                 <span>{t.editPageLabel}</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => void handleCopyMarkdown()}
-              class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-surface-container border border-hairline text-[11px] text-on-surface hover:border-primary cursor-pointer"
-            >
-              <span class="material-symbols-outlined text-[13px]">
-                {copiedMarkdown ? "check" : "content_copy"}
-              </span>
-              <span>{copiedMarkdown ? t.copied : t.copyMarkdownLabel}</span>
-            </button>
-            {onDeletePage && (
+
+            {/* Overflow menu (•••) keeping the specimen header crisp and uncluttered */}
+            <div ref={actionsMenuRef} class="relative">
               <button
                 type="button"
                 onClick={() => {
-                  if (!confirmDelete) {
-                    setConfirmDelete(true);
-                    setTimeout(() => setConfirmDelete(false), 4000);
-                    return;
-                  }
-                  void onDeletePage(page.slug);
+                  setShowActionsMenu((v) => !v);
+                  setConfirmDelete(false);
                 }}
-                class={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] cursor-pointer transition-colors ${
-                  confirmDelete
-                    ? "bg-error-soft border-error/50 text-error font-medium"
-                    : "bg-surface-container border-hairline text-secondary hover:text-error hover:border-error/40"
+                aria-label="More actions"
+                class={`inline-flex items-center justify-center px-2 py-1 rounded-md border text-on-surface hover:border-primary cursor-pointer ${
+                  showActionsMenu
+                    ? "bg-primary-soft border-primary/40 text-primary"
+                    : "bg-surface-container border-hairline text-secondary hover:text-on-surface"
                 }`}
               >
-                <span class="material-symbols-outlined text-[13px]">delete</span>
-                <span>{confirmDelete ? t.confirmDeleteLabel : t.deletePageLabel}</span>
+                <span class="material-symbols-outlined text-[16px]">more_horiz</span>
               </button>
-            )}
+
+              {showActionsMenu && (
+                <div class="absolute right-0 mt-1.5 w-52 bg-surface-low border border-hairline rounded-lg shadow-xl py-1.5 z-30 flex flex-col text-xs">
+                  {page.type === EPageType.Project && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowActionsMenu(false);
+                          void handleCopyAiContext();
+                        }}
+                        class="w-full text-left px-3 py-1.5 flex items-center gap-2 text-on-surface hover:bg-surface-high cursor-pointer bg-transparent border-0"
+                      >
+                        <span class="material-symbols-outlined text-[15px] text-primary">
+                          smart_toy
+                        </span>
+                        <span>{t.copyAiContextLabel}</span>
+                      </button>
+                      <a
+                        href={getProjectDossierUrl(page.slug)}
+                        download={`${page.slug}-pliego.md`}
+                        onClick={() => setShowActionsMenu(false)}
+                        class="w-full text-left px-3 py-1.5 flex items-center gap-2 text-on-surface hover:bg-surface-high no-underline"
+                      >
+                        <span class="material-symbols-outlined text-[15px] text-primary">
+                          menu_book
+                        </span>
+                        <span>{t.exportDossierLabel}</span>
+                      </a>
+                    </>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowActionsMenu(false);
+                      void handleCopyMarkdown();
+                    }}
+                    class="w-full text-left px-3 py-1.5 flex items-center gap-2 text-on-surface hover:bg-surface-high cursor-pointer bg-transparent border-0"
+                  >
+                    <span class="material-symbols-outlined text-[15px] text-secondary">
+                      content_copy
+                    </span>
+                    <span>{t.copyMarkdownLabel}</span>
+                  </button>
+
+                  {onDeletePage && (
+                    <>
+                      <div class="my-1 border-t border-hairline" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!confirmDelete) {
+                            setConfirmDelete(true);
+                            return;
+                          }
+                          setShowActionsMenu(false);
+                          void onDeletePage(page.slug);
+                        }}
+                        class={`w-full text-left px-3 py-1.5 flex items-center gap-2 cursor-pointer border-0 ${
+                          confirmDelete
+                            ? "bg-error-soft text-error font-medium"
+                            : "bg-transparent text-secondary hover:bg-error-soft hover:text-error"
+                        }`}
+                      >
+                        <span class="material-symbols-outlined text-[15px]">delete</span>
+                        <span>{confirmDelete ? t.confirmDeleteLabel : t.deletePageLabel}</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
