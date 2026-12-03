@@ -59,6 +59,10 @@ export interface ITranslations {
   graphNoProjects: string;
   graphNodesEdgesCount: (nodes: number, edges: number) => string;
   graphShowNotes: string;
+  graphShowUsageEdges: string;
+  graphExportSvgLabel: string;
+  viewInMapLabel: string;
+  backToLabel: (target: string) => string;
   graphHighlightStudy: string;
   graphSearchNode: string;
   graphFitView: string;
@@ -264,6 +268,10 @@ const EN: ITranslations = {
   graphNoProjects: "Register a project first to explore its dependency and relationship map.",
   graphNodesEdgesCount: (n, e) => `${n} ${n === 1 ? "node" : "nodes"} · ${e} ${e === 1 ? "edge" : "edges"}`,
   graphShowNotes: "Notes",
+  graphShowUsageEdges: "Usage",
+  graphExportSvgLabel: "Export map as SVG",
+  viewInMapLabel: "Map",
+  backToLabel: (target) => `Back to ${target}`,
   graphHighlightStudy: "Needs study",
   graphSearchNode: "Focus node...",
   graphFitView: "Fit",
@@ -506,6 +514,10 @@ const ES: ITranslations = {
   graphNoProjects: "Registra un proyecto primero para explorar su mapa de dependencias y relaciones.",
   graphNodesEdgesCount: (n, e) => `${n} ${n === 1 ? "nodo" : "nodos"} · ${e} ${e === 1 ? "conexión" : "conexiones"}`,
   graphShowNotes: "Notas",
+  graphShowUsageEdges: "Uso",
+  graphExportSvgLabel: "Exportar mapa como SVG",
+  viewInMapLabel: "Mapa",
+  backToLabel: (target) => `Volver a ${target}`,
   graphHighlightStudy: "Por estudiar",
   graphSearchNode: "Enfocar nodo...",
   graphFitView: "Centrar",

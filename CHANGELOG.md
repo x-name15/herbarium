@@ -4,7 +4,12 @@ All notable changes to Herbarium are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.4.1] - 2026-12-02 — Project-scoped Relationship Map polish, bidirectional edge curve fix, and Pre-release confirmation
+## [0.4.1] - 2026-12-03 — Project-scoped Relationship Map polish, smart navigation, startup update check, and Pre-release confirmation
+
+### Added
+- **Silent startup update check (`services/updates.ts`, `App.tsx`, `Sidebar.tsx`):** On app launch, Herbarium quietly checks GitHub Releases against your configured update channel (`stable` or `prerelease`); if a newer build exists, a dismissible upgrade pill appears in the sidebar footer (and does nothing silently when offline).
+- **Smart back-navigation history (`App.tsx`, `PageDetailView.tsx`):** Pressing **Back**, `Esc`, or `Alt+←` now returns to the exact previous screen or specimen (Relationship Map, Review Queue, Search, parent Project, etc.) with a contextual label.
+- **Project-to-Map shortcut, SVG export, and Usage edge toggle:** Added a **Map** button in Project headers to jump straight to that project's graph, an **SVG** download button in the Relationship Map toolbar, and a **Usage** edge-layer toggle pill.
 
 ### Changed
 - **Project-scoped Relationship Map (`RelationshipMapView.tsx`):** Removed the cluttered whole-garden graph option so the map always focuses cleanly on a selected project; added a subtle dot-grid canvas, styled toggle pills (`Needs study`, `Notes`), localized node/edge counters and human-readable relation labels, a `Re-layout` button, and a live Project Map Overview list in the right inspector when no node or edge is selected.

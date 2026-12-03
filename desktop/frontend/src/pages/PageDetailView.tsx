@@ -20,8 +20,10 @@ type TPageDetailViewProps = {
   mermaidEnabled: boolean;
   plantUmlUrl?: string;
   resolvedTheme: "light" | "dark";
+  backLabel?: string;
   onBack: () => void;
   onNavigateSlug: (slug: string) => void;
+  onOpenInGraph?: (projectSlug: string) => void;
   onMarkReviewed: (slug: string) => Promise<void>;
   onChangeLevel: (slug: string, level: EUnderstandingLevel) => Promise<void>;
   onUpdatePage?: (slug: string, input: IUpdatePageInput) => Promise<void>;
@@ -105,8 +107,10 @@ export function PageDetailView({
   mermaidEnabled,
   plantUmlUrl,
   resolvedTheme,
+  backLabel,
   onBack,
   onNavigateSlug,
+  onOpenInGraph,
   onMarkReviewed,
   onChangeLevel,
   onUpdatePage,
@@ -213,7 +217,7 @@ export function PageDetailView({
           class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-container border border-hairline text-xs text-on-surface hover:border-primary cursor-pointer"
         >
           <span class="material-symbols-outlined text-[15px]">arrow_back</span>
-          <span>{t.backToCatalog}</span>
+          <span>{backLabel || t.backToCatalog}</span>
           <kbd class="font-mono text-[10px] px-1 py-0.5 rounded bg-surface-lowest text-secondary">
             Esc
           </kbd>
@@ -240,6 +244,16 @@ export function PageDetailView({
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5">
+            {page.type === EPageType.Project && onOpenInGraph && (
+              <button
+                type="button"
+                onClick={() => onOpenInGraph(page.slug)}
+                class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-surface-container border border-hairline text-[11px] text-on-surface hover:border-primary cursor-pointer"
+              >
+                <span class="material-symbols-outlined text-[13px] text-primary">account_tree</span>
+                <span>{t.viewInMapLabel}</span>
+              </button>
+            )}
             {page.type === EPageType.Project && (
               <a
                 href={getProjectDossierUrl(page.slug)}

@@ -33,6 +33,8 @@ type TSidebarProps = {
   onRefresh: () => void;
   refreshing: boolean;
   liveSynced: boolean;
+  availableUpdate?: { latestTag: string; url: string } | null;
+  onDismissUpdate?: () => void;
 };
 
 /**
@@ -57,6 +59,8 @@ export function Sidebar({
   onRefresh,
   refreshing,
   liveSynced,
+  availableUpdate,
+  onDismissUpdate,
 }: TSidebarProps) {
   const port = listenAddr.includes(":") ? listenAddr.split(":").pop() : "4321";
 
@@ -288,6 +292,32 @@ export function Sidebar({
       </div>
 
       <div class="p-3 border-t border-hairline flex flex-col gap-2 bg-surface-low">
+        {availableUpdate && (
+          <div class="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-md bg-tertiary-soft border border-tertiary-border text-[11px] font-mono">
+            <a
+              href={availableUpdate.url}
+              title={t.updateAvailableLabel(availableUpdate.latestTag)}
+              onClick={(e) => {
+                e.preventDefault();
+                openExternalUrl(availableUpdate.url);
+              }}
+              class="flex items-center gap-1.5 text-tertiary hover:underline truncate min-w-0 cursor-pointer no-underline"
+            >
+              <span class="material-symbols-outlined text-[14px] shrink-0">upgrade</span>
+              <span class="truncate">{formatShortVersion(availableUpdate.latestTag)}</span>
+            </a>
+            {onDismissUpdate && (
+              <button
+                type="button"
+                onClick={onDismissUpdate}
+                class="text-secondary hover:text-on-surface cursor-pointer bg-transparent border-0 p-0 shrink-0 leading-none"
+                aria-label="Dismiss update notice"
+              >
+                <span class="material-symbols-outlined text-[14px]">close</span>
+              </button>
+            )}
+          </div>
+        )}
         <div class="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-surface-container border border-hairline">
           <span class="flex items-center gap-1.5 font-mono text-[11px] text-on-surface">
             <span class="w-2 h-2 rounded-full bg-primary" />

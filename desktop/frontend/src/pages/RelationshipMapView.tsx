@@ -7,6 +7,7 @@ import { LevelBadge, TrustBadge } from "../components/Badges";
 type TRelationshipMapViewProps = {
   t: ITranslations;
   projects: IPageSummary[];
+  initialProjectSlug?: string;
   resolvedTheme: "light" | "dark";
   refreshSignal: number;
   onSelectSlug: (slug: string) => void;
@@ -170,12 +171,16 @@ function computeFitViewport(pos: Record<string, TPos>): { zoom: number; pan: TPo
 export function RelationshipMapView({
   t,
   projects,
+  initialProjectSlug,
   resolvedTheme,
   refreshSignal,
   onSelectSlug,
 }: TRelationshipMapViewProps) {
-  const [projectFilter, setProjectFilter] = useState<string>(() => projects[0]?.slug ?? "");
+  const [projectFilter, setProjectFilter] = useState<string>(
+    () => initialProjectSlug || projects[0]?.slug || ""
+  );
   const [includeNotes, setIncludeNotes] = useState(false);
+  const [showUsageEdges, setShowUsageEdges] = useState(true);
   const [highlightStudy, setHighlightStudy] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [graph, setGraph] = useState<IGraphPayload>({ nodes: [], edges: [] });
@@ -193,6 +198,12 @@ export function RelationshipMapView({
     null
   );
   const svgRef = useRef<SVGSVGElement | null>(null);
+
+  useEffect(() => {
+    if (initialProjectSlug && projects.some((p) => p.slug === initialProjectSlug)) {
+      setProjectFilter(initialProjectSlug);
+    }
+  }, [initialProjectSlug, projects]);
 
   // Always keep a valid project selected whenever projects are available.
   useEffect(() => {
@@ -266,13 +277,18 @@ export function RelationshipMapView({
     return set;
   }, [graph.nodes, searchQuery]);
 
+  const visibleEdges = useMemo(
+    () => (showUsageEdges ? graph.edges : graph.edges.filter((e) => e.kind !== "usage")),
+    [graph.edges, showUsageEdges]
+  );
+
   const focusSlug = hoveredNodeSlug ?? selectedNodeSlug;
   const connectedToFocus = useMemo(() => {
     if (!focusSlug) {
       return null;
     }
     const set = new Set<string>([focusSlug]);
-    for (const e of graph.edges) {
+    for (const e of visibleEdges) {
       if (e.source === focusSlug) {
         set.add(e.target);
       } else if (e.target === focusSlug) {
@@ -280,12 +296,12 @@ export function RelationshipMapView({
       }
     }
     return set;
-  }, [focusSlug, graph.edges]);
+  }, [focusSlug, visibleEdges]);
 
   // Group edges between identical unordered node pairs so parallel/bidirectional edges curve strictly apart.
   const edgeCurveOffsets = useMemo(() => {
     const groups = new Map<string, string[]>();
-    for (const e of graph.edges) {
+    for (const e of visibleEdges) {
       const key = e.source < e.target ? `${e.source}|${e.target}` : `${e.target}|${e.source}`;
       const list = groups.get(key) ?? [];
       list.push(e.id);
@@ -304,21 +320,45 @@ export function RelationshipMapView({
       });
     }
     return offsets;
-  }, [graph.edges]);
+  }, [visibleEdges]);
 
   const selectedNode = selectedNodeSlug ? nodeMap.get(selectedNodeSlug) ?? null : null;
   const selectedEdge = selectedEdgeId
-    ? graph.edges.find((e) => e.id === selectedEdgeId) ?? null
+    ? visibleEdges.find((e) => e.id === selectedEdgeId) ?? null
     : null;
 
   const selectedNodeEdges = useMemo(() => {
     if (!selectedNode) {
       return [];
     }
-    return graph.edges.filter(
+    return visibleEdges.filter(
       (e) => e.source === selectedNode.slug || e.target === selectedNode.slug
     );
-  }, [selectedNode, graph.edges]);
+  }, [selectedNode, visibleEdges]);
+
+  function handleExportSvg() {
+    const svg = svgRef.current;
+    if (!svg) {
+      return;
+    }
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    clone.setAttribute("width", String(CANVAS_W));
+    clone.setAttribute("height", String(CANVAS_H));
+    const bgRect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    bgRect.setAttribute("width", String(CANVAS_W));
+    bgRect.setAttribute("height", String(CANVAS_H));
+    bgRect.setAttribute("fill", resolvedTheme === "dark" ? "#0E110F" : "#FAF8F4");
+    clone.insertBefore(bgRect, clone.firstChild);
+    const serialized = new XMLSerializer().serializeToString(clone);
+    const blob = new Blob([serialized], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${projectFilter || "herbarium"}-map.svg`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   function clientToSvg(clientX: number, clientY: number): TPos {
     const svg = svgRef.current;
@@ -434,7 +474,7 @@ export function RelationshipMapView({
 
         <div class="flex flex-wrap items-center gap-2 font-mono text-xs text-secondary">
           <span class="px-2.5 py-1 rounded-md bg-surface-container border border-hairline">
-            {t.graphNodesEdgesCount(graph.nodes.length, graph.edges.length)}
+            {t.graphNodesEdgesCount(graph.nodes.length, visibleEdges.length)}
           </span>
         </div>
       </header>
@@ -486,6 +526,19 @@ export function RelationshipMapView({
 
               <button
                 type="button"
+                onClick={() => setShowUsageEdges((v) => !v)}
+                class={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
+                  showUsageEdges
+                    ? "bg-primary-soft border-primary/40 text-primary font-medium"
+                    : "bg-surface-lowest border-hairline text-secondary hover:text-on-surface"
+                }`}
+              >
+                <span class="material-symbols-outlined text-[15px]">link</span>
+                <span>{t.graphShowUsageEdges}</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setIncludeNotes((v) => !v)}
                 class={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
                   includeNotes
@@ -511,6 +564,17 @@ export function RelationshipMapView({
                   class="bg-surface-lowest border border-hairline rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-on-surface focus:outline-none focus:border-primary w-44"
                 />
               </div>
+
+              <button
+                type="button"
+                onClick={handleExportSvg}
+                disabled={graph.nodes.length === 0}
+                title={t.graphExportSvgLabel}
+                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-hairline bg-surface-container text-[11px] font-mono text-secondary hover:text-primary disabled:opacity-40 cursor-pointer"
+              >
+                <span class="material-symbols-outlined text-[14px]">download</span>
+                <span>SVG</span>
+              </button>
 
               <button
                 type="button"
@@ -647,7 +711,7 @@ export function RelationshipMapView({
 
                   <g transform={`translate(${pan.x}, ${pan.y}) scale(${zoom})`}>
                     {/* Edges */}
-                    {graph.edges.map((edge) => {
+                    {visibleEdges.map((edge) => {
                       const ps = positions[edge.source];
                       const pt = positions[edge.target];
                       if (!ps || !pt) {
@@ -1023,13 +1087,13 @@ export function RelationshipMapView({
                   </div>
                   <p class="text-xs text-secondary leading-relaxed m-0">{t.graphSelectHint}</p>
 
-                  {graph.edges.length > 0 && (
+                  {visibleEdges.length > 0 && (
                     <div class="pt-2 border-t border-hairline flex flex-col gap-2">
                       <div class="font-mono text-[10px] uppercase tracking-wider text-secondary">
-                        {t.graphConnectionsTitle} ({graph.edges.length})
+                        {t.graphConnectionsTitle} ({visibleEdges.length})
                       </div>
                       <div class="flex flex-col gap-1.5 max-h-[360px] overflow-y-auto pr-0.5">
-                        {graph.edges.map((edge) => (
+                        {visibleEdges.map((edge) => (
                           <button
                             key={edge.id}
                             type="button"

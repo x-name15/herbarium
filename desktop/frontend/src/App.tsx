@@ -52,6 +52,13 @@ import {
   STALE_THRESHOLD_DAYS,
 } from "./pages/ReviewQueueView";
 import { RelationshipMapView } from "./pages/RelationshipMapView";
+import { checkForUpdates } from "./services/updates";
+
+type TNavHistoryEntry = {
+  route: TWorkspaceRoute;
+  slug: string | null;
+  label?: string;
+};
 
 const LS_LANG_KEY = "herbarium:ui_language";
 const LS_THEME_KEY = "herbarium:theme";
@@ -113,6 +120,12 @@ export function App() {
   const [vocabulary, setVocabulary] = useState<IRelationTypeDef[]>([]);
   const [selectedDetail, setSelectedDetail] = useState<IPageDetail | null>(null);
   const selectedSlugRef = useRef<string | null>(null);
+  const [navHistory, setNavHistory] = useState<TNavHistoryEntry[]>([]);
+  const [graphProjectSlug, setGraphProjectSlug] = useState<string | undefined>(undefined);
+  const [availableUpdate, setAvailableUpdate] = useState<{ latestTag: string; url: string } | null>(
+    null
+  );
+  const startupUpdateCheckedRef = useRef(false);
   const [booting, setBooting] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [liveSynced, setLiveSynced] = useState(false);
@@ -134,12 +147,20 @@ export function App() {
     document.documentElement.setAttribute("data-theme", resolvedTheme);
   }, [resolvedTheme]);
 
+  const handleBackRef = useRef<() => void>(() => setSelectedDetail(null));
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
+        setNavHistory([]);
         setSelectedDetail(null);
         setRoute("search");
+        return;
+      }
+      if (e.altKey && e.key === "ArrowLeft") {
+        e.preventDefault();
+        handleBackRef.current();
         return;
       }
       if (e.key === "Escape") {
@@ -147,13 +168,16 @@ export function App() {
         if (tag === "input" || tag === "textarea") {
           return;
         }
-        setShowRegisterModal(false);
-        setSelectedDetail(null);
+        if (showRegisterModal) {
+          setShowRegisterModal(false);
+          return;
+        }
+        handleBackRef.current();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [showRegisterModal]);
 
   async function refreshAll() {
     setErrorMsg(null);
@@ -214,6 +238,20 @@ export function App() {
     void refreshAll();
   }, []);
 
+  // Silent startup update check respecting the user's configured channel (no-op when offline).
+  useEffect(() => {
+    if (startupUpdateCheckedRef.current || !health?.version || !settings) {
+      return;
+    }
+    startupUpdateCheckedRef.current = true;
+    const channel = settings.desktop.update_channel === "prerelease" ? "prerelease" : "stable";
+    void checkForUpdates(health.version, channel).then((res) => {
+      if (res.kind === "available" && res.latestTag && res.url) {
+        setAvailableUpdate({ latestTag: res.latestTag, url: res.url });
+      }
+    });
+  }, [health?.version, settings]);
+
   useEffect(() => {
     if (booting || route === "onboarding") {
       return;
@@ -225,7 +263,7 @@ export function App() {
       setTimeout(() => setLiveSynced(false), 2400);
       void refreshAll();
       if (selectedSlugRef.current) {
-        void openPage(selectedSlugRef.current);
+        void openPage(selectedSlugRef.current, false);
       }
     };
     source.addEventListener("garden_changed", onChanged);
@@ -240,21 +278,69 @@ export function App() {
     try {
       await refreshAll();
       if (selectedSlugRef.current) {
-        await openPage(selectedSlugRef.current);
+        await openPage(selectedSlugRef.current, false);
       }
     } finally {
       setRefreshing(false);
     }
   }
 
-  async function openPage(slug: string) {
+  async function openPage(slug: string, recordHistory = true) {
     setErrorMsg(null);
+    const prevSlug = selectedSlugRef.current;
+    const prevTitle = selectedDetail?.page.title;
     try {
       const detail = await fetchPageDetail(slug);
+      if (recordHistory && prevSlug !== slug) {
+        setNavHistory((prev) => [
+          ...prev.slice(-19),
+          { route, slug: prevSlug, label: prevTitle },
+        ]);
+      }
       setSelectedDetail(detail);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to load specimen");
     }
+  }
+
+  function handleSmartBack() {
+    if (navHistory.length === 0) {
+      setSelectedDetail(null);
+      return;
+    }
+    const prev = navHistory[navHistory.length - 1];
+    setNavHistory((stack) => stack.slice(0, -1));
+    setRoute(prev.route);
+    if (prev.slug) {
+      void openPage(prev.slug, false);
+    } else {
+      setSelectedDetail(null);
+    }
+  }
+  handleBackRef.current = handleSmartBack;
+
+  function resolveBackLabel(): string {
+    if (navHistory.length === 0) {
+      return t.backToCatalog;
+    }
+    const prev = navHistory[navHistory.length - 1];
+    if (prev.slug && prev.label) {
+      return t.backToLabel(prev.label);
+    }
+    const routeNameMap: Record<TWorkspaceRoute, string> = {
+      onboarding: t.projects,
+      projects: t.projects,
+      technologies: t.technologies,
+      concepts: t.concepts,
+      "requested-notes": t.requestedNotes,
+      notes: t.notes,
+      "review-queue": t.reviewQueue,
+      proposals: t.relationProposals,
+      graph: t.relationshipMap,
+      search: t.searchPlaceholder,
+      settings: t.settings,
+    };
+    return t.backToLabel(routeNameMap[prev.route] ?? t.projects);
   }
 
   async function handleSaveSettings(next: IUserSettings) {
@@ -336,6 +422,7 @@ export function App() {
           }}
           resolvedTheme={resolvedTheme}
           onNavigate={(next) => {
+            setNavHistory([]);
             setSelectedDetail(null);
             setRoute(next);
           }}
@@ -345,6 +432,8 @@ export function App() {
           onRefresh={() => void handleManualRefresh()}
           refreshing={refreshing}
           liveSynced={liveSynced}
+          availableUpdate={availableUpdate}
+          onDismissUpdate={() => setAvailableUpdate(null)}
         />
       )}
 
@@ -383,25 +472,36 @@ export function App() {
             mermaidEnabled={settings?.diagrams.mermaid_enabled ?? true}
             plantUmlUrl={settings?.diagrams.plantuml_renderer_url}
             resolvedTheme={resolvedTheme}
-            onBack={() => setSelectedDetail(null)}
+            backLabel={resolveBackLabel()}
+            onBack={handleSmartBack}
             onNavigateSlug={(slug) => void openPage(slug)}
+            onOpenInGraph={(projectSlug) => {
+              setGraphProjectSlug(projectSlug);
+              setNavHistory((prev) => [
+                ...prev.slice(-19),
+                { route, slug: selectedDetail.page.slug, label: selectedDetail.page.title },
+              ]);
+              setSelectedDetail(null);
+              setRoute("graph");
+            }}
             onMarkReviewed={async (slug) => {
               await markPageReviewed(slug);
-              await openPage(slug);
+              await openPage(slug, false);
               await refreshAll();
             }}
             onChangeLevel={async (slug, level: EUnderstandingLevel) => {
               await updateUnderstandingLevel(slug, level);
-              await openPage(slug);
+              await openPage(slug, false);
               await refreshAll();
             }}
             onUpdatePage={async (slug, input) => {
               await updatePageInline(slug, input);
-              await openPage(slug);
+              await openPage(slug, false);
               await refreshAll();
             }}
             onDeletePage={async (slug) => {
               await deletePage(slug);
+              setNavHistory([]);
               setSelectedDetail(null);
               await refreshAll();
             }}
@@ -443,6 +543,7 @@ export function App() {
           <RelationshipMapView
             t={t}
             projects={projects}
+            initialProjectSlug={graphProjectSlug}
             resolvedTheme={resolvedTheme}
             refreshSignal={graphRefreshSignal}
             onSelectSlug={(slug) => void openPage(slug)}

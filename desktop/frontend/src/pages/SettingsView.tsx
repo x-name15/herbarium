@@ -22,6 +22,7 @@ import {
   selectGardenDirectory,
   testWebhook,
 } from "../services/api";
+import { checkForUpdates, TUpdateCheckResult } from "../services/updates";
 
 type TSettingsViewProps = {
   t: ITranslations;
@@ -77,11 +78,7 @@ export function SettingsView({
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [newWebhookUrl, setNewWebhookUrl] = useState("");
   const [webhookTestResults, setWebhookTestResults] = useState<Record<number, string>>({});
-  const [updateStatus, setUpdateStatus] = useState<{
-    kind: "up_to_date" | "available" | "offline";
-    latestTag?: string;
-    url?: string;
-  } | null>(null);
+  const [updateStatus, setUpdateStatus] = useState<TUpdateCheckResult | null>(null);
 
   useEffect(() => {
     setDraft(settings);
@@ -210,38 +207,8 @@ export function SettingsView({
     setCheckingUpdate(true);
     setUpdateStatus(null);
     try {
-      const endpoint =
-        updateChannel === "prerelease"
-          ? "https://api.github.com/repos/x-name15/herbarium/releases?per_page=1"
-          : "https://api.github.com/repos/x-name15/herbarium/releases/latest";
-      const resp = await fetch(endpoint, {
-        headers: { Accept: "application/vnd.github+json" },
-      });
-      if (!resp.ok) {
-        throw new Error("github_error");
-      }
-      const raw = await resp.json();
-      const release = Array.isArray(raw)
-        ? ((raw[0] ?? {}) as { tag_name?: string; html_url?: string })
-        : (raw as { tag_name?: string; html_url?: string });
-      const latestTag = (release.tag_name ?? "").trim();
-      const latestClean = latestTag.replace(/^v/i, "");
-      const currentClean = currentVersion.replace(/^v/i, "");
-      const fallbackUrl =
-        updateChannel === "prerelease"
-          ? "https://github.com/x-name15/herbarium/releases"
-          : "https://github.com/x-name15/herbarium/releases/latest";
-      if (latestClean && latestClean !== currentClean && currentClean !== "dev") {
-        setUpdateStatus({
-          kind: "available",
-          latestTag,
-          url: release.html_url ?? fallbackUrl,
-        });
-      } else {
-        setUpdateStatus({ kind: "up_to_date", latestTag: latestTag || `v${currentClean}` });
-      }
-    } catch {
-      setUpdateStatus({ kind: "offline" });
+      const result = await checkForUpdates(currentVersion, updateChannel);
+      setUpdateStatus(result);
     } finally {
       setCheckingUpdate(false);
     }
